@@ -4,6 +4,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { get, post, put } from '../lib/api';
 import { toast } from 'react-toastify';
 import { CategoryCombobox } from '../components/products/CategoryCombobox';
+import { BrandCombobox, type BrandOption } from '../components/products/BrandCombobox';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ImageUpload } from '../components/ui/image-upload';
@@ -90,6 +91,7 @@ export const ProductFormPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [brands, setBrands] = useState<BrandOption[]>([]);
   const [sizes, setSizes] = useState<{ id: number; name: string }[]>([]);
   const [colors, setColors] = useState<{ id: number; name: string; hexCode?: string | null }[]>([]);
 
@@ -98,6 +100,9 @@ export const ProductFormPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [searchKey, setSearchKey] = useState('');
   const [categoryId, setCategoryId] = useState<number>(0);
+  const [brandId, setBrandId] = useState<number | null>(null);
+  const [sourceType, setSourceType] = useState<'IN_HOUSE' | 'INDIAN' | 'EXTERNAL'>('IN_HOUSE');
+  const [supplierName, setSupplierName] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [variants, setVariants] = useState<VariantItem[]>([]);
   // Controls the full-catalog gallery modal when images overflow
@@ -109,7 +114,7 @@ export const ProductFormPage: React.FC = () => {
     size: string;
     color: string;
     costPrice: number;
-    wholesalePrice: number;
+    displayPrice: number;
     retailPrice: number;
   }>>([]);
   const [isCostTypoModalOpen, setIsCostTypoModalOpen] = useState(false);
@@ -119,14 +124,16 @@ export const ProductFormPage: React.FC = () => {
     const fetchInitialData = async () => {
       setLoading(true);
       try {
-        const [catRes, sizeRes, colorRes] = await Promise.all([
+        const [catRes, brandRes, sizeRes, colorRes] = await Promise.all([
           get<{ id: number; name: string }[]>('/attributes/categories'),
+          get<BrandOption[]>('/brands').catch(() => []),
           get<{ id: number; name: string }[]>('/attributes/sizes'),
           get<{ id: number; name: string; hexCode?: string | null }[]>('/attributes/colors'),
         ]);
         const loadedCategories = catRes || [];
         if (isMounted) {
           setCategories(loadedCategories);
+          setBrands(brandRes || []);
           setSizes(sizeRes || []);
           setColors(colorRes || []);
         }
@@ -138,6 +145,10 @@ export const ProductFormPage: React.FC = () => {
             setDescription(prodRes.description || '');
             setSearchKey(prodRes.searchKey || '');
             setCategoryId(prodRes.categoryId || prodRes.category?.id || loadedCategories[0]?.id || 0);
+            setBrandId(prodRes.brandId ?? prodRes.brand?.id ?? null);
+            const st = String(prodRes.sourceType || 'IN_HOUSE').toUpperCase();
+            setSourceType(st === 'INDIAN' || st === 'EXTERNAL' ? st : 'IN_HOUSE');
+            setSupplierName(prodRes.supplierName || '');
 
             // Load strictly WEB catalog images (not exclusive variant images) into main images state
             const webCatalogImages = (prodRes.images || [])
@@ -166,8 +177,9 @@ export const ProductFormPage: React.FC = () => {
                   sku: v.sku || '',
                   barcode: v.barcode || '',
                   costPrice: Number(v.costPrice) || 0,
+                  displayPrice: Number(v.displayPrice) > 0 ? Number(v.displayPrice) : (Number(v.comparePrice) > 0 ? Number(v.comparePrice) : Number(v.retailPrice) || 0),
                   retailPrice: Number(v.retailPrice) || 0,
-                  wholesalePrice: Number(v.wholesalePrice) || 0,
+                  wholesalePrice: Number(v.wholesalePrice ?? v.retailPrice) || 0,
                   comparePrice: v.comparePrice ? Number(v.comparePrice) : undefined,
                   stock: Number(v.stock) || 0,
                   imageUrl: variantImgs[0] || undefined,
@@ -189,6 +201,7 @@ export const ProductFormPage: React.FC = () => {
               sku: `SKU-${Date.now().toString().slice(-6)}`,
               barcode: '',
               costPrice: 0,
+              displayPrice: 0,
               retailPrice: 0,
               wholesalePrice: 0,
               stock: 0,
@@ -372,13 +385,26 @@ export const ProductFormPage: React.FC = () => {
       formData.append('description', data.description);
       formData.append('searchKey', data.searchKey);
       formData.append('categoryId', String(Number(data.categoryId)));
+      if (brandId) {
+        formData.append('brandId', String(brandId));
+      } else {
+        formData.append('brandId', '');
+      }
+      formData.append('sourceType', sourceType);
+      formData.append('supplierName', supplierName.trim());
 
-      const sanitizedVariants = variants.map(v => ({
-        ...v,
-        stock: v.stock !== undefined && v.stock !== null && String(v.stock).trim() !== ''
-          ? Math.max(0, parseInt(String(v.stock), 10) || 0)
-          : 0,
-      }));
+      const sanitizedVariants = variants.map(v => {
+        const salePrice = Number(v.retailPrice) || 0;
+        const dispPrice = v.displayPrice && Number(v.displayPrice) > 0 ? Number(v.displayPrice) : salePrice;
+        return {
+          ...v,
+          displayPrice: dispPrice,
+          wholesalePrice: salePrice,
+          stock: v.stock !== undefined && v.stock !== null && String(v.stock).trim() !== ''
+            ? Math.max(0, parseInt(String(v.stock), 10) || 0)
+            : 0,
+        };
+      });
       formData.append('variants', JSON.stringify(sanitizedVariants));
 
       const existingUrls: string[] = [];
@@ -456,22 +482,19 @@ export const ProductFormPage: React.FC = () => {
       return;
     }
 
-    // ⭐ Pre-Save Confirmation Guard:
-    // Check if ANY variant has costPrice > wholesalePrice (when wholesalePrice > 0)
-    // or costPrice > retailPrice (when retailPrice > 0)
+    // Pre-Save Confirmation Guard: Check if ANY variant has costPrice > retailPrice (Sale Price)
     const flagged = variants
       .filter(v => {
         const c = Number(v.costPrice || 0);
-        const w = Number(v.wholesalePrice || 0);
         const r = Number(v.retailPrice || 0);
-        return (w > 0 && c > w) || (r > 0 && c > r);
+        return r > 0 && c > r;
       })
       .map(v => ({
         sku: v.sku || 'N/A',
         size: v.size || 'FREE',
         color: v.color || 'Default',
         costPrice: Number(v.costPrice || 0),
-        wholesalePrice: Number(v.wholesalePrice || 0),
+        displayPrice: Number(v.displayPrice || v.retailPrice || 0),
         retailPrice: Number(v.retailPrice || 0),
       }));
 
@@ -742,6 +765,38 @@ export const ProductFormPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
+              <label className="block text-xs font-semibold">Brand (Optional)</label>
+              <BrandCombobox
+                brands={brands}
+                value={brandId}
+                onChange={setBrandId}
+                onBrandCreated={(newBrand) => setBrands(prev => [...prev, newBrand])}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold">Garment Source</label>
+              <select
+                value={sourceType}
+                onChange={(e) => setSourceType(e.target.value as 'IN_HOUSE' | 'INDIAN' | 'EXTERNAL')}
+                className="flex h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+              >
+                <option value="IN_HOUSE">Reliance In-House Manufactured</option>
+                <option value="INDIAN">Indian Imported Garment</option>
+                <option value="EXTERNAL">External Local Supplier</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold">Supplier / Origin Name</label>
+              <Input
+                value={supplierName}
+                onChange={e => setSupplierName(e.target.value)}
+                placeholder={sourceType === 'IN_HOUSE' ? 'Reliance Factory (Optional)' : 'e.g. Surat Textile / Supplier Name'}
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <label className="block text-xs font-semibold">POS Keyword Search Tags</label>
               <Input
                 value={searchKey}
@@ -750,7 +805,7 @@ export const ProductFormPage: React.FC = () => {
               />
             </div>
 
-            <div className="xs:col-span-2 lg:col-span-2 space-y-1.5">
+            <div className="xs:col-span-2 lg:col-span-3 space-y-1.5">
               <label className="block text-xs font-semibold">Description</label>
               <Input
                 value={description}
@@ -1229,12 +1284,12 @@ export const ProductFormPage: React.FC = () => {
                       <span className="text-[9px] uppercase block font-sans font-semibold">Cost Price</span>
                       Rs. {item.costPrice.toLocaleString()}
                     </div>
-                    <div className="p-1 rounded bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40">
-                      <span className="text-[9px] uppercase block font-sans font-semibold">Wholesale</span>
-                      Rs. {item.wholesalePrice.toLocaleString()}
+                    <div className="p-1 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
+                      <span className="text-[9px] uppercase block font-sans font-semibold">Display</span>
+                      Rs. {item.displayPrice.toLocaleString()}
                     </div>
                     <div className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-900/40">
-                      <span className="text-[9px] uppercase block font-sans font-semibold">Retail</span>
+                      <span className="text-[9px] uppercase block font-sans font-semibold">Sale Price</span>
                       Rs. {item.retailPrice.toLocaleString()}
                     </div>
                   </div>

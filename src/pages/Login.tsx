@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Loader2, LogIn, Eye, EyeOff, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Loader2, LogIn, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { getFirstAllowedRoute } from '../utils/navigation';
 
 /**
  * Login — Secure System Authorization Portal for Staff & POS Management.
@@ -19,16 +18,10 @@ export const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Post-Login & PWA Active Route Restoration:
-  // Automatically restore exact last active route or permitted default
+  // Redirect directly to Quick Invoice immediately after authentication
   useEffect(() => {
-    if (isAuthenticated) {
-      const lastRoute = localStorage.getItem('reliance_last_active_route');
-      if (lastRoute && lastRoute.startsWith('/system')) {
-        navigate(lastRoute, { replace: true });
-      } else {
-        navigate(getFirstAllowedRoute(user), { replace: true });
-      }
+    if (isAuthenticated && user) {
+      navigate('/system/quick-invoice', { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -47,14 +40,7 @@ export const Login: React.FC = () => {
 
     try {
       await login(cleanEmail, cleanPassword);
-      const cached = localStorage.getItem('auth_user');
-      const parsedUser = cached ? JSON.parse(cached) : user;
-      const lastRoute = localStorage.getItem('reliance_last_active_route');
-      if (lastRoute && lastRoute.startsWith('/system')) {
-        navigate(lastRoute, { replace: true });
-      } else {
-        navigate(getFirstAllowedRoute(parsedUser), { replace: true });
-      }
+      navigate('/system/quick-invoice', { replace: true });
     } catch (err: any) {
       setError(err.message || 'Login failed. Please verify credentials.');
     } finally {
@@ -154,16 +140,9 @@ export const Login: React.FC = () => {
           </form>
         </div>
 
-        <div className="text-center mt-6 space-y-2">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white uppercase tracking-wider transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return to Luxury Storefront</span>
-          </Link>
+        <div className="text-center mt-6">
           <p className="text-slate-400 dark:text-zinc-600 text-[11px]">
-            Reliance Retail &amp; Wholesale POS &middot; Enterprise Security
+            Reliance Retail POS &middot; pos.relianceapparel.lk
           </p>
         </div>
       </div>

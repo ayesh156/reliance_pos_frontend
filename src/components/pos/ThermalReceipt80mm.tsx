@@ -249,7 +249,9 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
       (isReturnBill && it.isReturn !== false)
     );
 
-    const rate = Number(it.wholesalePrice || it.unitPrice || (it.price ? (Number(it.price) + discount) / Math.abs(qty || 1) : 0));
+    const rate = Number(it.salePrice || it.unitPrice || it.wholesalePrice || (it.price ? (Number(it.price) + discount) / Math.abs(qty || 1) : 0));
+    const displayRate = Number(it.displayPrice) > 0 ? Number(it.displayPrice) : rate;
+    const normalDiscUnit = it.normalDiscount !== undefined ? Math.max(0, Number(it.normalDiscount)) : Math.max(0, displayRate - rate);
     const rawLineAmount = it.totalPrice !== undefined ? Number(it.totalPrice) : (it.price !== undefined ? Number(it.price) : (rate * Math.abs(qty)) - discount);
     const amount = isReturnItem ? -Math.abs(rawLineAmount) : Math.abs(rawLineAmount);
 
@@ -257,7 +259,9 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
       name,
       variantDesc,
       qty: Math.abs(qty),
+      displayRate,
       rate,
+      normalDiscUnit,
       discount,
       discountType,
       discountInput,
@@ -267,8 +271,12 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
   });
 
   const totalItemDiscounts = items.reduce((acc, it) => acc + (Number(it.discount) || 0), 0);
+  const totalNormalDiscount = Number((order as any).totalNormalDiscount ?? items.reduce((acc, it) => acc + (it.isReturn ? 0 : it.normalDiscUnit * it.qty), 0));
+  const grossDisplayTotal = Number((order as any).grossDisplayTotal || items.reduce((acc, it) => acc + (it.isReturn ? 0 : it.displayRate * it.qty), 0));
   const grossSubtotal = items.reduce((acc, it) => acc + (it.rate * it.qty), 0) || Number(order.subtotal || (total + totalItemDiscounts + billDiscountAmount) || 0);
+  const extraBillDiscount = Number((order as any).billDiscount ?? Math.max(0, billDiscountAmount - totalItemDiscounts));
   const totalDiscounts = totalItemDiscounts + billDiscountAmount;
+  const totalCustomerSavings = totalNormalDiscount + totalDiscounts;
   const netBillAmount = isReturnBill ? total : (grossSubtotal - totalDiscounts);
 
   const receiptContent = (
@@ -439,6 +447,11 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
             >
               <span style={{ textAlign: 'left' }}>
                 {it.qty} @ {formatReceiptPrice(it.rate)}
+                {it.normalDiscUnit > 0 ? (
+                  <span style={{ fontSize: '9.5px', fontWeight: 600 }}>
+                    {` (Tag ${formatReceiptPrice(it.displayRate)} -${formatReceiptPrice(it.normalDiscUnit)})`}
+                  </span>
+                ) : null}
                 {it.discount > 0 ? (
                   <span style={{ fontSize: '9.5px', fontWeight: 700 }}>
                     {` (-${formatReceiptDiscount(it.discount, it.discountType, it.discountInput)})`}
@@ -455,16 +468,34 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
 
       <div style={{ borderTop: '1.5px dashed #000', margin: '6px 0', width: '100%' }} />
 
-      {/* Strict Financial Ledger Breakdown (No redundant Rs. prefix) */}
+      {/* Strict Financial Ledger Breakdown (Dual-Level Discount Summary) */}
       <div style={{ width: '100%', fontSize: '12.5px', lineHeight: '1.45', fontWeight: 700 }}>
+        {totalNormalDiscount > 0 ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+              <span>Gross Total:</span>
+              <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatReceiptPrice(grossDisplayTotal)}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+              <span>Normal Discount:</span>
+              <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>-{formatReceiptPrice(totalNormalDiscount)}</span>
+            </div>
+          </>
+        ) : null}
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>Sub Total (Gross):</span>
+          <span>Subtotal:</span>
           <span style={{ fontWeight: 700, textAlign: 'right', whiteSpace: 'nowrap' }}>{formatReceiptPrice(grossSubtotal)}</span>
         </div>
-        {totalDiscounts > 0 ? (
+        {extraBillDiscount > 0 ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-            <span>Total Discounts:</span>
-            <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>-{formatReceiptPrice(totalDiscounts)}</span>
+            <span>Bill Discount:</span>
+            <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>-{formatReceiptPrice(extraBillDiscount)}</span>
+          </div>
+        ) : null}
+        {totalCustomerSavings > 0 ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '11.5px' }}>
+            <span>Total Savings:</span>
+            <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatReceiptPrice(totalCustomerSavings)}</span>
           </div>
         ) : null}
         <div
@@ -479,7 +510,7 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
             margin: '4px 0',
           }}
         >
-          <span>NET BILL AMOUNT:</span>
+          <span>NET PAYABLE:</span>
           <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatReceiptPrice(netBillAmount)}</span>
         </div>
 

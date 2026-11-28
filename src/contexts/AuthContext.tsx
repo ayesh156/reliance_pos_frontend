@@ -10,14 +10,16 @@ export interface AuthUser {
   permissions?: string[];
 }
 
-/** Default permissions strictly injected for Staff accounts */
-export const DEFAULT_STAFF_PERMISSIONS = ['production', 'line', 'wash', 'finishing', 'materials', 'expenses'];
-export const DEFAULT_REP_PERMISSIONS = ['pos', 'invoices', 'orders', 'products', 'customers', 'materials', 'reports', 'expenses'];
+/** Default permissions strictly injected for Cashier accounts */
+export const DEFAULT_CASHIER_PERMISSIONS = ['pos', 'invoices', 'products', 'categories', 'brands', 'customers', 'reports'];
 
 export const getDefaultPermissionsForRole = (role?: string): string[] => {
-  if (role === 'STAFF') return DEFAULT_STAFF_PERMISSIONS;
-  if (role === 'REP') return DEFAULT_REP_PERMISSIONS;
-  return [];
+  const norm = String(role || '').toUpperCase();
+  if (norm === 'ADMIN' || norm === 'SUPER_ADMIN') {
+    return ['pos', 'invoices', 'products', 'categories', 'brands', 'customers', 'reports', 'settings'];
+  }
+  if (norm === 'CASHIER') return DEFAULT_CASHIER_PERMISSIONS;
+  return DEFAULT_CASHIER_PERMISSIONS;
 };
 
 /**
@@ -37,7 +39,7 @@ function parseJwtPayload(token: string): Partial<AuthUser> | null {
     );
     const parsed = JSON.parse(jsonPayload);
     if (!parsed || !parsed.userId) return null;
-    const role = parsed.role || 'STAFF';
+    const role = parsed.role || 'CASHIER';
     return {
       id: parsed.userId,
       name: parsed.name || 'User',
@@ -73,8 +75,8 @@ function getInitialUser(storedToken: string | null): AuthUser | null {
           id: decoded.id,
           name: decoded.name || 'User',
           email: decoded.email || '',
-          role: decoded.role || 'STAFF',
-          permissions: decoded.permissions || getDefaultPermissionsForRole(decoded.role || 'STAFF'),
+          role: decoded.role || 'CASHIER',
+          permissions: decoded.permissions || getDefaultPermissionsForRole(decoded.role || 'CASHIER'),
         };
       }
     }
@@ -300,7 +302,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         isAuthenticated: !!user && !!token,
         isAdmin: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
-        isRep: user?.role === 'REP',
+        isRep: false,
         hasPermission,
       }}
     >

@@ -115,7 +115,8 @@ interface CustomerItem {
 export const CustomersPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { resolvedTheme } = useTheme();
-  const { isAdmin, isRep } = useAuth();
+  const { isAdmin } = useAuth();
+  const isRep = false;
   const dark = resolvedTheme === 'dark';
 
   const [customers, setCustomers] = useState<CustomerItem[]>([]);

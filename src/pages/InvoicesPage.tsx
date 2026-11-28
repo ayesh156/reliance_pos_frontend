@@ -270,6 +270,7 @@ export const InvoicesPage: React.FC = () => {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [customers, setCustomers] = useState<{ id: number; name: string; phone: string; address?: string; city?: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const [searchParams] = useSearchParams();
 
@@ -656,7 +657,7 @@ export const InvoicesPage: React.FC = () => {
    * Super Admins and account "Ayesh" are strictly excluded from regular user/rep selection.
    */
   const userOptions = useMemo(() => [
-    { value: 'all', label: 'All Users / Reps' },
+    { value: 'all', label: 'All Users' },
     ...staffUsers
       .filter((u) => u.role !== 'SUPER_ADMIN' && !String(u.name || '').toLowerCase().includes('ayesh'))
       .map((u) => ({
@@ -712,6 +713,7 @@ export const InvoicesPage: React.FC = () => {
    */
   const fetchInvoices = async (targetPage = page) => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       params.set('page', String(targetPage));
@@ -751,7 +753,9 @@ export const InvoicesPage: React.FC = () => {
         setServerSummary(res.summary);
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to load invoices');
+      const msg = err?.message || 'Failed to load invoices';
+      setFetchError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -1054,7 +1058,7 @@ export const InvoicesPage: React.FC = () => {
                     if (page !== 1) setPage(1);
                   }}
                   options={userOptions}
-                  placeholder="All Users / Reps"
+                  placeholder="All Users"
                   searchPlaceholder="Search rep / user..."
                   dark={dark}
                   className="h-9 text-xs"
@@ -1183,7 +1187,7 @@ export const InvoicesPage: React.FC = () => {
               if (page !== 1) setPage(1);
             }}
             options={userOptions}
-            placeholder="All Users / Reps"
+            placeholder="All Users"
             searchPlaceholder="Search rep / user..."
             dark={dark}
           />
@@ -1621,7 +1625,6 @@ export const InvoicesPage: React.FC = () => {
                 <th className="py-3 px-4">Date</th>
                 <th className="py-3 px-4">Customer</th>
                 <th className="py-3 px-3 text-center">ROLE</th>
-                <th className="py-3 px-3 text-center">Shipped</th>
                 <th className="py-3 px-4 text-center">Method</th>
                 <th className="py-3 px-4 text-right">Total Amount</th>
                 <th className="py-3 px-4 text-right">Paid</th>
@@ -1632,14 +1635,23 @@ export const InvoicesPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <Loader2 className="size-6 animate-spin mx-auto mb-2 text-emerald-500" />
                     <span>Loading invoices...</span>
                   </td>
                 </tr>
+              ) : fetchError ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-rose-500 space-y-2">
+                    <p className="text-xs font-medium">{fetchError}</p>
+                    <Button variant="outline" size="sm" onClick={() => fetchInvoices(page)} className="h-8 text-xs">
+                      <RefreshCw className="size-3.5 mr-1.5" /> Retry
+                    </Button>
+                  </td>
+                </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <FileText className="size-8 opacity-30 mx-auto mb-2" />
                     <span>No invoices found matching current criteria.</span>
                   </td>
@@ -1725,28 +1737,6 @@ export const InvoicesPage: React.FC = () => {
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border ${getRoleBadgeStyle(inv.userRole || inv.user?.role)}`}>
                           {inv.userRole || inv.user?.role || 'SYSTEM'}
                         </span>
-                      </td>
-                      {/* Shipped / Dispatch Tracking Column */}
-                      <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex flex-col items-center justify-center gap-1">
-                          <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                            <Checkbox
-                              checked={!!inv.isDispatched}
-                              disabled={togglingDispatchId === inv.id}
-                              onCheckedChange={(checked) => handleToggleDispatch(inv, Boolean(checked))}
-                              aria-label={`Toggle Shipped status for invoice ${inv.id}`}
-                              className="size-4 data-[state=checked]:bg-zinc-900 data-[state=checked]:border-zinc-900 data-[state=checked]:text-white dark:data-[state=checked]:bg-white dark:data-[state=checked]:border-white dark:data-[state=checked]:text-zinc-900"
-                            />
-                            <span className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">
-                              Shipped
-                            </span>
-                          </label>
-                          {inv.isDispatched && inv.dispatchedByRole && (
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase border leading-none ${getRoleBadgeStyle(inv.dispatchedByRole)}`}>
-                              {inv.dispatchedByRole}
-                            </span>
-                          )}
-                        </div>
                       </td>
                       <td className="py-3 px-4 text-center">
                         <Badge

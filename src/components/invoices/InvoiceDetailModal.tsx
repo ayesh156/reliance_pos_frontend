@@ -216,6 +216,8 @@ const InvoiceDetailModalContent: React.FC<InvoiceDetailModalProps & { invoice: I
   const paidAmount = Number(invoice.paidAmount) || 0;
   const creditDue = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
   const subtotal = Number(invoice.subtotal) || (totalAmount + (Number(invoice.discount) || 0));
+  const normalDiscount = Number((invoice as any).totalNormalDiscount || 0);
+  const billDiscount = Number((invoice as any).billDiscount ?? invoice.discount ?? 0);
   const discount = Number(invoice.discount) || 0;
   const invoiceCode = invoice.invoiceNumber || `INV${invoice.id}`;
 
@@ -447,9 +449,14 @@ const InvoiceDetailModalContent: React.FC<InvoiceDetailModalProps & { invoice: I
                 <span className="font-mono font-bold text-slate-800 dark:text-zinc-200 text-sm mt-0.5 block">
                   Rs. {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </span>
-                {discount > 0 && (
+                {normalDiscount > 0 && (
+                  <span className="text-[10px] text-emerald-600 block mt-0.5">
+                    Normal Disc: - Rs. {normalDiscount.toLocaleString()}
+                  </span>
+                )}
+                {(billDiscount > 0 || discount > 0) && (
                   <span className="text-[10px] text-amber-600 block mt-0.5">
-                    - Rs. {discount.toLocaleString()} disc
+                    Bill Disc: - Rs. {(billDiscount || discount).toLocaleString()}
                   </span>
                 )}
               </div>

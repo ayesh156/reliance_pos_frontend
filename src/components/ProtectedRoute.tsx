@@ -11,8 +11,8 @@ interface ProtectedRouteProps {
   requiredPermission?: string;
 }
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole, requiredPermission }) => {
-  const { isAuthenticated, loading, user, hasPermission } = useAuth();
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole }) => {
+  const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -26,36 +26,17 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requir
     return <Navigate to="/login" replace />;
   }
 
-  // Administrators and Super Administrators automatically bypass all role and permission checks
   const userRole = String(user?.role || '').toUpperCase();
   if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
     return <>{children}</>;
   }
 
-  // Check required permission for Staff users
-  if (requiredPermission && user?.role === 'STAFF') {
-    if (!hasPermission(requiredPermission)) {
-      return (
-        <Layout>
-          <AccessDenied requiredRole={`PERMISSION: ${requiredPermission.toUpperCase()}`} />
-        </Layout>
-      );
-    }
-  }
-
-  // Check required role if specified
   if (requiredRole && user) {
     const roles = (Array.isArray(requiredRole) ? requiredRole : [requiredRole]).map((r) => String(r).toUpperCase());
-    // If allowedRoles includes 'ADMIN', implicitly allow 'SUPER_ADMIN' to bypass restriction
     if (roles.includes('ADMIN') && !roles.includes('SUPER_ADMIN')) {
       roles.push('SUPER_ADMIN');
     }
-    if (userRole === 'SUPER_ADMIN') {
-      return <>{children}</>;
-    }
-    // If the route allows access via permission (e.g. materials for raw materials), allow it
-    const hasPermit = requiredPermission ? hasPermission(requiredPermission) : false;
-    if (!roles.includes(userRole) && !hasPermit) {
+    if (!roles.includes(userRole)) {
       return (
         <Layout>
           <AccessDenied requiredRole={requiredRole} />

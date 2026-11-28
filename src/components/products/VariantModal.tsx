@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ImageIcon, Check, RefreshCw, UploadCloud, AlertTriangle, Info } from 'lucide-react';
+import { X, ImageIcon, Check, RefreshCw, AlertTriangle, Info, Wand2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { SizeCombobox } from './SizeCombobox';
@@ -52,7 +52,8 @@ export const VariantModal: React.FC<VariantModalProps> = ({
         ...variant,
         id: variant.id ? Number(variant.id) : undefined,
         costPrice: sanitizePrice(variant.costPrice),
-        wholesalePrice: sanitizePrice(variant.wholesalePrice),
+        displayPrice: sanitizePrice(variant.displayPrice ?? variant.comparePrice ?? variant.retailPrice),
+        wholesalePrice: sanitizePrice(variant.wholesalePrice ?? variant.retailPrice),
         retailPrice: sanitizePrice(variant.retailPrice),
         comparePrice: variant.comparePrice ? sanitizePrice(variant.comparePrice) : 0,
         stock: Math.max(0, parseInt(String(variant.stock || 0), 10) || 0),
@@ -299,33 +300,48 @@ export const VariantModal: React.FC<VariantModalProps> = ({
                   <label className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 block mb-1">
                     Barcode (EAN)
                   </label>
-                  <Input
-                    value={formData.barcode || ''}
-                    onChange={e => updateField('barcode', e.target.value)}
-                    placeholder="Scan or enter barcode"
-                    className="h-8 font-mono text-xs w-full"
-                  />
+                  <div className="flex items-center gap-1">
+                    <Input
+                      value={formData.barcode || ''}
+                      onChange={e => updateField('barcode', e.target.value)}
+                      placeholder="Scan or auto-generate"
+                      className="h-8 font-mono text-xs flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const rand = `${Date.now().toString().slice(-7)}${Math.floor(100 + Math.random() * 900)}`;
+                        updateField('barcode', `890${rand}`);
+                      }}
+                      title="Auto-generate barcode"
+                      className="h-8 px-2 text-[10px] font-semibold shrink-0"
+                    >
+                      <Wand2 className="size-3 mr-1 text-emerald-500" />
+                      Auto
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Professional Pricing Matrix (Cost -> Wholesale -> Retail -> Compare) */}
+          {/* 3-Tier Retail Pricing Matrix (Cost -> Display -> Sale + Auto Normal Discount) */}
           {(() => {
             const costVal = Number(formData.costPrice || 0);
-            const wsVal = Number(formData.wholesalePrice || 0);
-            const rtVal = Number(formData.retailPrice || 0);
-            const isCostExceedsWs = wsVal > 0 && costVal > wsVal;
-            const isCostExceedsRt = rtVal > 0 && costVal > rtVal;
-            const hasTypoWarning = isCostExceedsWs || isCostExceedsRt;
+            const displayVal = Number(formData.displayPrice || 0);
+            const saleVal = Number(formData.retailPrice || 0);
+            const normalDiscount = displayVal > saleVal ? Math.round((displayVal - saleVal) * 100) / 100 : 0;
+            const hasTypoWarning = saleVal > 0 && costVal > saleVal;
 
             return (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
                   {/* 1. Cost Price */}
                   <div>
                     <label className={`text-[10px] font-semibold block mb-1 ${hasTypoWarning ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-zinc-400'}`}>
-                      Cost (Rs) {hasTypoWarning && '⚠️'}
+                      Cost Price (Rs) {hasTypoWarning && '⚠️'}
                     </label>
                     <Input
                       type="number"
@@ -342,26 +358,26 @@ export const VariantModal: React.FC<VariantModalProps> = ({
                     />
                   </div>
 
-                  {/* 2. Wholesale Price */}
+                  {/* 2. Display / Tag Price */}
                   <div>
-                    <label className="text-[10px] font-bold text-amber-600 block mb-1">
-                      Wholesale (Rs)
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-zinc-300 block mb-1">
+                      Display Price (Rs)
                     </label>
                     <Input
                       type="number"
                       min="0"
                       step="any"
-                      value={formData.wholesalePrice === 0 ? '' : formData.wholesalePrice}
-                      onChange={e => updateField('wholesalePrice', sanitizePrice(e.target.value))}
-                      placeholder="0"
-                      className="h-8 text-amber-600 font-semibold text-right text-xs"
+                      value={!formData.displayPrice ? '' : formData.displayPrice}
+                      onChange={e => updateField('displayPrice', sanitizePrice(e.target.value))}
+                      placeholder="Tag price"
+                      className="h-8 text-slate-700 dark:text-zinc-200 font-semibold text-right text-xs"
                     />
                   </div>
 
-                  {/* 3. Retail Price (POS) */}
+                  {/* 3. Sale Price (POS Counter Price) */}
                   <div>
                     <label className="text-[10px] font-bold text-emerald-600 block mb-1">
-                      Retail (Rs) *
+                      Sale Price (Rs) *
                     </label>
                     <Input
                       type="number"
@@ -374,23 +390,19 @@ export const VariantModal: React.FC<VariantModalProps> = ({
                       required
                     />
                   </div>
-
-                  {/* 4. Compare Price */}
-                  <div>
-                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">
-                      Compare (Rs)
-                    </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={!formData.comparePrice ? '' : formData.comparePrice}
-                      onChange={e => updateField('comparePrice', sanitizePrice(e.target.value))}
-                      placeholder="Old"
-                      className="h-8 opacity-80 text-right text-xs"
-                    />
-                  </div>
                 </div>
+
+                {/* Auto Normal Discount Preview */}
+                {normalDiscount > 0 && (
+                  <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs">
+                    <span className="font-medium text-emerald-800 dark:text-emerald-300">
+                      Auto Normal Item Discount
+                    </span>
+                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      Rs. {normalDiscount.toLocaleString()} ({displayVal > 0 ? Math.round((normalDiscount / displayVal) * 100) : 0}% OFF)
+                    </span>
+                  </div>
+                )}
 
                 {/* Inline Typo Prevention Warning Badge */}
                 {hasTypoWarning && (
@@ -398,17 +410,9 @@ export const VariantModal: React.FC<VariantModalProps> = ({
                     <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                     <div className="leading-tight">
                       <span className="font-bold">Warning: Cost Price (Rs. {costVal.toLocaleString()})</span> exceeds{' '}
-                      {isCostExceedsWs && (
-                        <span className="font-semibold text-amber-900 dark:text-amber-100">
-                          Wholesale Price (Rs. {wsVal.toLocaleString()})
-                        </span>
-                      )}
-                      {isCostExceedsWs && isCostExceedsRt && ' and '}
-                      {isCostExceedsRt && (
-                        <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                          Retail Price (Rs. {rtVal.toLocaleString()})
-                        </span>
-                      )}
+                      <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                        Sale Price (Rs. {saleVal.toLocaleString()})
+                      </span>
                       {' — check for extra zero / typo before saving.'}
                     </div>
                   </div>
@@ -527,14 +531,19 @@ export const VariantModal: React.FC<VariantModalProps> = ({
                     }
 
                     // Strict validated payload to prevent database crash
+                    const cleanSale = sanitizePrice(formData.retailPrice);
+                    const cleanDisplay = formData.displayPrice && Number(formData.displayPrice) > 0
+                      ? sanitizePrice(formData.displayPrice)
+                      : cleanSale;
                     const sanitizedVariant: VariantItem = {
                       ...formData,
                       id: formData.id ? Number(formData.id) : undefined,
                       sku: formData.sku?.trim() || `SKU-${Date.now().toString().slice(-4)}`,
                       barcode: formData.barcode?.trim() || '',
                       costPrice: sanitizePrice(formData.costPrice),
-                      wholesalePrice: sanitizePrice(formData.wholesalePrice),
-                      retailPrice: sanitizePrice(formData.retailPrice),
+                      displayPrice: cleanDisplay,
+                      wholesalePrice: cleanSale,
+                      retailPrice: cleanSale,
                       comparePrice: formData.comparePrice ? sanitizePrice(formData.comparePrice) : 0,
                       stock: Math.max(0, Number(stockCalc.finalStock) || 0),
                     };

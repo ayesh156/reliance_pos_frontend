@@ -13,7 +13,7 @@ import { TooltipSimple } from '../components/ui/tooltip';
 import { toast } from 'react-toastify';
 import { generateCustomerDuesPdf } from '../utils/customerDuesPdf';
 import { generateMaterialProductionPdf, generateGarmentProductionPdf, matchProductionStage, getProductionStageConfig, buildProductionExportFilename } from '../utils/reportPdf';
-import { StageViewToggle, type StageViewMode } from '../components/production/StageViewToggle';
+type StageViewMode = 'all' | 'active';
 import { getRoleBadgeStyle } from './InvoicesPage';
 import { formatQty } from '../lib/utils';
 import { FinancialAuditModal, type FinancialMetricFocus } from '../components/reports/FinancialAuditModal';
@@ -33,7 +33,6 @@ import {
   TableCell,
 } from '../components/ui/table';
 import { getProductImageUrl } from '../lib/utils';
-import { BatchActivityTimeline } from './CuttingListPage';
 import { TablePagination } from '../components/common/TablePagination';
 import {
   Download,
@@ -92,12 +91,9 @@ type ModuleKey =
   | 'returns'
   | 'inventory'
   | 'products'
-  | 'materials'
-  | 'production'
-  | 'suppliers'
   | 'audit'
   | 'cheques'
-  | 'expenses';
+  | (string & {});
 
 type PresetKey = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'next_year' | 'custom';
 
@@ -109,21 +105,17 @@ interface TabItem {
 }
 
 const MODULE_TABS: TabItem[] = [
-  { key: 'sales', label: 'Sales & Invoices', icon: Receipt, description: 'Revenue, payment splits, discounts, and customer credit accumulation' },
-  { key: 'expenses', label: 'Expenses & Operational Outflows', icon: ReceiptText, description: 'Period operational expenses, overheads, category breakdowns, and outflow ledger' },
-  { key: 'cheques', label: 'Cheque Ledger & Forecast', icon: FileText, description: 'Received & realized cheques, upcoming maturities, realization alerts, and bounce rates' },
+  { key: 'sales', label: 'Sales & Profit', icon: Receipt, description: 'Gross display sales, normal & bill discounts, Net Sales, COGS, Net Profit, and credit dues' },
+  { key: 'cheques', label: 'Cheque Ledger', icon: FileText, description: 'Received & realized cheques, upcoming maturities, realization alerts, and bounce rates' },
   { key: 'returns', label: 'Returns & Restock', icon: RotateCcw, description: 'Restocked quantities, refund reasons, cash vs credit adjustments' },
-  { key: 'inventory', label: 'Inventory & Valuation', icon: Boxes, description: 'Warehouse stock levels, cost vs retail valuation, low-stock warnings' },
-  { key: 'products', label: 'Products & SKUs', icon: ShoppingBag, description: 'Fast/slow moving garment SKUs and category sales distribution' },
-  { key: 'materials', label: 'Raw Materials Ledger', icon: Layers, description: 'Fabric rolls/yards, weighted average cost, scrap and waste logs' },
-  { key: 'production', label: 'Garment Production', icon: Factory, description: 'Production batches, target vs yield efficiency, material consumption' },
-  { key: 'suppliers', label: 'Suppliers & GRN', icon: Building2, description: 'Inward goods received notes, purchase totals, and outstanding debt' },
-  { key: 'audit', label: 'Invoice Modifications', icon: FileEdit, description: 'Modified invoice logs, cashier edit frequency, audit trail reconciliations' },
+  { key: 'inventory', label: 'Inventory & Valuation', icon: Boxes, description: 'Shop stock levels, cost vs sale valuation, low-stock warnings' },
+  { key: 'products', label: 'Products & Brands', icon: ShoppingBag, description: 'Fast/slow moving garment SKUs, brand & category sales distribution' },
+  { key: 'audit', label: 'Invoice Audit', icon: FileEdit, description: 'Modified invoice logs, cashier edit frequency, audit trail reconciliations' },
 ];
 
 export const ReportsPage: React.FC = () => {
   const { user } = useAuth();
-  const isRep = user?.role === 'REP';
+  const isRep = false;
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
 
@@ -1797,15 +1789,8 @@ export const ReportsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Right Corner: Stage View Toggle, Selected Badge & Chart Toggle Button */}
+          {/* Right Corner: Selected Badge & Chart Toggle Button */}
           <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end w-full lg:w-auto shrink-0 max-w-full pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800/60">
-            {activeModule === 'production' && (
-              <StageViewToggle
-                value={productionViewMode}
-                onChange={handleProductionViewModeChange}
-                className="shrink-0 whitespace-nowrap"
-              />
-            )}
             {activePreset !== 'custom' && (
               <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-zinc-400">
                 <Badge variant="outline" className="font-mono text-[11px] font-semibold px-2 py-0.5 border-blue-200 dark:border-blue-900/60 text-blue-600 dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40 shadow-2xs whitespace-nowrap">
@@ -3518,7 +3503,7 @@ export const ReportsPage: React.FC = () => {
                   Chronological Batch Lifecycle Timeline
                 </h4>
                 <div className="bg-slate-50 dark:bg-zinc-900/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-zinc-800">
-                  <BatchActivityTimeline order={selectedProductionBatch} />
+                  <p className="text-xs text-slate-400">No timeline available.</p>
                 </div>
               </div>
             </div>

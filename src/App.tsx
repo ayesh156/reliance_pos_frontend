@@ -11,39 +11,19 @@ import 'react-toastify/dist/ReactToastify.css';
 import { TooltipProvider } from './components/ui/tooltip';
 import { OfflineSentinel } from './components/common/OfflineSentinel';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { AttributesPage } from './pages/AttributesPage';
 import { useVersionCheck } from './hooks/useVersionCheck';
-import { getFirstAllowedRoute } from './utils/navigation';
 
-// Active Pages (Phase 1 & Phase 2)
+// Core 8 Retail POS Modules
 import { Login } from './pages/Login';
-import { Products } from './pages/Products';
-import { ProductFormPage } from './pages/ProductFormPage';
-import { Settings } from './pages/Settings';
-import { RawMaterialShopsPage } from './pages/RawMaterialShopsPage';
-import { RawMaterialItemsPage } from './pages/RawMaterialItemsPage';
-import { CustomersPage } from './pages/CustomersPage';
 import { QuickInvoicePage } from './pages/QuickInvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
-import { OrdersPage } from './pages/OrdersPage';
-import { OrderCreatePage } from './pages/OrderCreatePage';
-import { BuyRawMaterialsPage } from './pages/BuyRawMaterialsPage';
-import BuyRawMaterialFormPage from './pages/BuyRawMaterialFormPage';
-import { CuttingListPage } from './pages/CuttingListPage';
-import { LinePage } from './pages/LinePage';
-import { WashPage } from './pages/WashPage';
-import { FinishingPage } from './pages/FinishingPage';
-import { ExpensesPage } from './pages/ExpensesPage';
+import { Products } from './pages/Products';
+import { ProductFormPage } from './pages/ProductFormPage';
+import { AttributesPage } from './pages/AttributesPage';
+import { BrandsPage } from './pages/BrandsPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { Dashboard } from './pages/Dashboard';
-
-// Luxury Fashion Storefront Suite (Chanel Haute Couture Style)
-import { StorefrontLayout } from './components/storefront/StorefrontLayout';
-import { HomePage } from './pages/storefront/HomePage';
-import { ShopPage } from './pages/storefront/ShopPage';
-import { AboutPage } from './pages/storefront/AboutPage';
-import { ContactPage } from './pages/storefront/ContactPage';
-import { ProductDetailPage } from './pages/storefront/ProductDetailPage';
+import { Settings } from './pages/Settings';
 
 function ThemedToastContainer() {
   const { resolvedTheme } = useTheme();
@@ -84,20 +64,22 @@ function ScrollToTop() {
   return null;
 }
 
-function SystemLandingRedirect() {
-  const { user } = useAuth();
-  const lastActiveRoute = typeof window !== 'undefined' ? localStorage.getItem('reliance_last_active_route') : null;
-  if (lastActiveRoute && lastActiveRoute.startsWith('/system') && lastActiveRoute !== '/system') {
-    return <Navigate to={lastActiveRoute} replace />;
-  }
-  return <Navigate to={getFirstAllowedRoute(user)} replace />;
+/**
+ * Root / entry guard:
+ * Redirects directly to /login when unauthenticated, and directly to /system/quick-invoice when authenticated.
+ */
+function RootEntryRedirect() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <RouteLoadingFallback />;
+  return <Navigate to={isAuthenticated ? '/system/quick-invoice' : '/login'} replace />;
 }
 
-/**
- * PWA Resilience & Route Restoration Sentinel:
- * Tracks user's exact back-office location (pathname + query params) so reloads,
- * app backgrounding, or device switches instantly restore where they left off.
- */
+function SystemLandingRedirect() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <RouteLoadingFallback />;
+  return <Navigate to={isAuthenticated ? '/system/quick-invoice' : '/login'} replace />;
+}
+
 function RouteTracker() {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
@@ -112,20 +94,6 @@ function RouteTracker() {
   return null;
 }
 
-function QuickInvoiceRouteWrapper() {
-  const { user, hasPermission } = useAuth();
-  if (user && user.role === 'STAFF' && !hasPermission('pos')) {
-    return <Navigate to={getFirstAllowedRoute(user)} replace />;
-  }
-  return (
-    <ProtectedRoute requiredPermission="pos">
-      <AdminPage>
-        <QuickInvoicePage />
-      </AdminPage>
-    </ProtectedRoute>
-  );
-}
-
 function AdminPage({ children }: { children: React.ReactNode }) {
   return <Layout>{children}</Layout>;
 }
@@ -138,436 +106,171 @@ export function App() {
       <AuthProvider>
         <NotificationProvider>
           <TooltipProvider delayDuration={150}>
-          <OfflineSentinel />
-          <ThemedToastContainer />
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <ScrollToTop />
-            <RouteTracker />
-            <ErrorBoundary>
-              <React.Suspense fallback={<RouteLoadingFallback />}>
-                <Routes>
-              {/* ── Public Luxury Storefront Routes - Zero Auth Required ── */}
-              <Route
-                path="/"
-                element={
-                  <StorefrontLayout>
-                    <HomePage />
-                  </StorefrontLayout>
-                }
-              />
-              <Route
-                path="/shop"
-                element={
-                  <StorefrontLayout>
-                    <ShopPage />
-                  </StorefrontLayout>
-                }
-              />
-              <Route
-                path="/about"
-                element={
-                  <StorefrontLayout>
-                    <AboutPage />
-                  </StorefrontLayout>
-                }
-              />
-              <Route
-                path="/contact"
-                element={
-                  <StorefrontLayout>
-                    <ContactPage />
-                  </StorefrontLayout>
-                }
-              />
-              <Route
-                path="/product/:id"
-                element={
-                  <StorefrontLayout>
-                    <ProductDetailPage />
-                  </StorefrontLayout>
-                }
-              />
-              <Route
-                path="/shop/product/:id"
-                element={
-                  <StorefrontLayout>
-                    <ProductDetailPage />
-                  </StorefrontLayout>
-                }
-              />
+            <OfflineSentinel />
+            <ThemedToastContainer />
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <ScrollToTop />
+              <RouteTracker />
+              <ErrorBoundary>
+                <React.Suspense fallback={<RouteLoadingFallback />}>
+                  <Routes>
+                    {/* Root & Auth Entry */}
+                    <Route path="/" element={<RootEntryRedirect />} />
+                    <Route path="/login" element={<Login />} />
 
-              {/* ── Auth Portal ── */}
-              <Route path="/login" element={<Login />} />
+                    {/* Convenience Redirects */}
+                    <Route path="/dashboard" element={<Navigate to="/system/quick-invoice" replace />} />
+                    <Route path="/invoices" element={<Navigate to="/system/invoices" replace />} />
+                    <Route path="/products" element={<Navigate to="/system/products" replace />} />
+                    <Route path="/products/new" element={<Navigate to="/system/products/new" replace />} />
 
-              {/* ── Legacy Direct Navigation Shortcuts (Prevent Root Hijack) ── */}
-              <Route path="/dashboard" element={<Navigate to="/system/invoices" replace />} />
-              <Route path="/invoices" element={<Navigate to="/system/invoices" replace />} />
-              <Route path="/products" element={<Navigate to="/system/products" replace />} />
-              <Route path="/products/new" element={<Navigate to="/system/products/new" replace />} />
-              <Route path="/cutting" element={<Navigate to="/system/cutting" replace />} />
-              <Route path="/cutting-table" element={<Navigate to="/system/cutting" replace />} />
+                    {/* POS System Routes (/system/*) */}
+                    <Route path="/system" element={<SystemLandingRedirect />} />
 
-              {/* ── Admin Back-Office (/system/*) ── */}
-              {/* Default Dynamic Landing Page: Smart redirection based on user permissions */}
-              <Route
-                path="/system"
-                element={<SystemLandingRedirect />}
-              />
-              <Route
-                path="/system/dashboard"
-                element={
-                  <ProtectedRoute requiredRole={['ADMIN', 'STAFF', 'CASHIER']}>
-                    <AdminPage>
-                      <Dashboard />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 1. Quick Invoice (POS Cashier Terminal) */}
+                    <Route
+                      path="/system/quick-invoice"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <QuickInvoicePage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/system/quick-checkout"
+                      element={<Navigate to="/system/quick-invoice" replace />}
+                    />
 
-              <Route
-                path="/system/products"
-                element={
-                  <ProtectedRoute requiredPermission="products">
-                    <AdminPage>
-                      <Products />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 2. Invoices */}
+                    <Route
+                      path="/system/invoices"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <InvoicesPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/system/sales-invoices"
+                      element={<Navigate to="/system/invoices" replace />}
+                    />
 
-              <Route
-                path="/system/products/new"
-                element={
-                  <ProtectedRoute requiredPermission="products" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <ProductFormPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/system/products/:id/edit"
-                element={
-                  <ProtectedRoute requiredPermission="products" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <ProductFormPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/system/products/edit/:id"
-                element={
-                  <ProtectedRoute requiredPermission="products" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <ProductFormPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 3. Products */}
+                    <Route
+                      path="/system/products"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <Products />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/system/products/new"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <ProductFormPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/system/products/:id/edit"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <ProductFormPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/system/products/edit/:id"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <ProductFormPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              <Route
-                path="/system/attributes"
-                element={
-                  <ProtectedRoute requiredPermission="products" requiredRole="STAFF">
-                    <AdminPage>
-                      <AttributesPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 4. Categories & Attributes */}
+                    <Route
+                      path="/system/attributes"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <AttributesPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              <Route
-                path="/system/customers"
-                element={
-                  <ProtectedRoute requiredPermission="customers">
-                    <AdminPage>
-                      <CustomersPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 5. Brands */}
+                    <Route
+                      path="/system/brands"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <BrandsPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              {/* Quick Invoice / POS Cashier Terminal Route */}
-              <Route
-                path="/system/quick-invoice"
-                element={<QuickInvoiceRouteWrapper />}
-              />
+                    {/* 6. Customers */}
+                    <Route
+                      path="/system/customers"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <CustomersPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              {/* Legacy Quick Checkout Alias (Preserves Existing Bookmarks & Links) */}
-              <Route
-                path="/system/quick-checkout"
-                element={<QuickInvoiceRouteWrapper />}
-              />
+                    {/* 7. Reports */}
+                    <Route
+                      path="/system/reports"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <ReportsPage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              {/* Invoices & Sales Ledger Management Route */}
-              <Route
-                path="/system/invoices"
-                element={
-                  <ProtectedRoute requiredPermission="invoices">
-                    <AdminPage>
-                      <InvoicesPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/system/sales-invoices"
-                element={
-                  <ProtectedRoute requiredPermission="invoices">
-                    <AdminPage>
-                      <InvoicesPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
+                    {/* 8. Settings */}
+                    <Route
+                      path="/system/settings"
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN']}>
+                          <AdminPage>
+                            <Settings />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
+                    />
 
-              {/* Presales Orders Management Route */}
-              <Route
-                path="/system/orders"
-                element={
-                  <ProtectedRoute requiredPermission="orders">
-                    <AdminPage>
-                      <OrdersPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Presales Order Creation Route */}
-              <Route
-                path="/system/orders/new"
-                element={
-                  <ProtectedRoute requiredPermission="orders">
-                    <AdminPage>
-                      <OrderCreatePage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Direct Root Shortcuts for Orders */}
-              <Route path="/orders" element={<Navigate to="/system/orders" replace />} />
-              <Route path="/orders/new" element={<Navigate to="/system/orders/new" replace />} />
-
-              {/* Garment Cutting & Production Routes */}
-              <Route
-                path="/system/cutting"
-                element={
-                  <ProtectedRoute requiredPermission="cutting" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <CuttingListPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/system/cutting-table"
-                element={
-                  <ProtectedRoute requiredPermission="cutting" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <CuttingListPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/system/cutting/new"
-                element={<Navigate to="/system/cutting" replace />}
-              />
-              <Route
-                path="/system/cutting/edit/:id"
-                element={<Navigate to="/system/cutting" replace />}
-              />
-
-              {/* Legacy /system/production Redirect & Aliasing (Preserves Existing Bookmarks & Links) */}
-              <Route
-                path="/system/production"
-                element={<Navigate to="/system/cutting" replace />}
-              />
-              <Route
-                path="/system/production/new"
-                element={<Navigate to="/system/cutting" replace />}
-              />
-              <Route
-                path="/system/production/edit/:id"
-                element={<Navigate to="/system/cutting" replace />}
-              />
-
-              {/* Direct Root Shortcuts for Cutting */}
-              <Route path="/cutting" element={<Navigate to="/system/cutting" replace />} />
-              <Route path="/production" element={<Navigate to="/system/cutting" replace />} />
-
-              {/* Direct Root Shortcuts for Sewing Line */}
-              <Route path="/line" element={<Navigate to="/system/line" replace />} />
-
-              {/* Sewing Line Stage Route */}
-              <Route
-                path="/system/line"
-                element={
-                  <ProtectedRoute requiredPermission="line" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <LinePage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Direct Root Shortcuts for Wash */}
-              <Route path="/wash" element={<Navigate to="/system/wash" replace />} />
-
-              {/* Garment Wash Stage & Sellable Stock Sync */}
-              <Route
-                path="/system/wash"
-                element={
-                  <ProtectedRoute requiredPermission="wash" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <WashPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Direct Root Shortcuts for Finishing */}
-              <Route path="/finishing" element={<Navigate to="/system/finishing" replace />} />
-
-              {/* Finishing Stage (Iron & Pack) */}
-              <Route
-                path="/system/finishing"
-                element={
-                  <ProtectedRoute requiredPermission="finishing" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <FinishingPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Raw Material Stock Purchases Route */}
-              <Route
-                path="/system/buy-raw-materials"
-                element={
-                  <ProtectedRoute requiredPermission="materials" requiredRole="ADMIN">
-                    <AdminPage>
-                      <BuyRawMaterialsPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Dedicated New Stock Purchase Form Page */}
-              <Route
-                path="/system/buy-raw-materials/new"
-                element={
-                  <ProtectedRoute requiredPermission="materials" requiredRole="ADMIN">
-                    <AdminPage>
-                      <BuyRawMaterialFormPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Raw Material Suppliers Route with full /system path */}
-              <Route
-                path="/system/raw-material-shops"
-                element={
-                  <ProtectedRoute requiredPermission="materials" requiredRole="ADMIN">
-                    <AdminPage>
-                      <RawMaterialShopsPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Raw Material Inventory Items Directory Route */}
-              <Route
-                path="/system/raw-material-items"
-                element={
-                  <ProtectedRoute requiredPermission="materials" requiredRole="ADMIN">
-                    <AdminPage>
-                      <RawMaterialItemsPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Raw Material Purchase Order Edit Route */}
-              <Route
-                path="/system/buy-raw-materials/edit/:id"
-                element={
-                  <ProtectedRoute requiredPermission="materials" requiredRole="ADMIN">
-                    <AdminPage>
-                      <BuyRawMaterialFormPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Dedicated Expense & Payment Management Module */}
-              <Route
-                path="/system/expenses"
-                element={
-                  <ProtectedRoute requiredPermission="expenses" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <ExpensesPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="/expenses" element={<Navigate to="/system/expenses" replace />} />
-
-              {/* Enterprise Reports & Analytics Route */}
-              <Route
-                path="/system/reports"
-                element={
-                  <ProtectedRoute requiredPermission="reports" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <ReportsPage />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              <Route
-                path="/system/materials"
-                element={<Navigate to="/system/buy-raw-materials" replace />}
-              />
-
-              <Route
-                path="/system/settings"
-                element={
-                  <ProtectedRoute requiredPermission="settings" requiredRole={['ADMIN', 'STAFF']}>
-                    <AdminPage>
-                      <Settings />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Explicit Admin-Only User Management Route */}
-              <Route
-                path="/system/settings/users"
-                element={
-                  <ProtectedRoute requiredRole="ADMIN">
-                    <AdminPage>
-                      <Settings />
-                    </AdminPage>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* ── Catch-all Fallbacks ── */}
-              {/* Unknown back-office subroutes redirect directly to the default landing page (/system/invoices) */}
-              <Route path="/system/*" element={<SystemLandingRedirect />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            </React.Suspense>
-            </ErrorBoundary>
-          </BrowserRouter>
-        </TooltipProvider>
-      </NotificationProvider>
-    </AuthProvider>
-  </ThemeProvider>
+                    {/* Fallback */}
+                    <Route path="*" element={<RootEntryRedirect />} />
+                  </Routes>
+                </React.Suspense>
+              </ErrorBoundary>
+            </BrowserRouter>
+          </TooltipProvider>
+        </NotificationProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

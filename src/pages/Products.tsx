@@ -125,12 +125,14 @@ export const Products: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { resolvedTheme } = useTheme();
-  const { isAdmin, isRep } = useAuth();
+  const { isAdmin } = useAuth();
   const dark = Boolean(resolvedTheme === 'dark');
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [brands, setBrands] = useState<{ id: number; name: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>(() => searchParams.get('categoryId') || 'all');
+  const [selectedBrand, setSelectedBrand] = useState<string>(() => searchParams.get('brandId') || 'all');
   const [selectedStockStatus, setSelectedStockStatus] = useState<string>(() => searchParams.get('stock') || 'all');
   const [sortBy, setSortBy] = useState<string>(() => searchParams.get('sort') || 'newest');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
@@ -145,6 +147,7 @@ export const Products: React.FC = () => {
   useUrlFilterSync({
     search: searchQuery.trim() || undefined,
     categoryId: selectedCategory !== 'all' ? selectedCategory : undefined,
+    brandId: selectedBrand !== 'all' ? selectedBrand : undefined,
     stock: selectedStockStatus !== 'all' ? selectedStockStatus : undefined,
     sort: sortBy !== 'newest' ? sortBy : undefined,
     page: currentPage > 1 ? currentPage : undefined,
@@ -196,12 +199,14 @@ export const Products: React.FC = () => {
   const fetchAll = useCallback(async () => {
     try {
       setLoading(true);
-      const [prods, cats] = await Promise.all([
+      const [prods, cats, brs] = await Promise.all([
         get<ProductItem[]>('/products'),
         get<{ id: number; name: string }[]>('/attributes/categories'),
+        get<{ id: number; name: string }[]>('/brands').catch(() => []),
       ]);
       setProducts(prods || []);
       setCategories(cats || []);
+      setBrands(brs || []);
     } catch (err: any) {
       toast.error('Failed to load products');
     } finally {
@@ -220,6 +225,11 @@ export const Products: React.FC = () => {
     ...categories.map(c => ({ value: String(c.id), label: c.name }))
   ], [categories]);
 
+  const brandOptions: SearchableSelectOption[] = useMemo(() => [
+    { value: 'all', label: 'All Brands' },
+    ...brands.map(b => ({ value: String(b.id), label: b.name }))
+  ], [brands]);
+
   const stockOptions: SearchableSelectOption[] = useMemo(() => [
     { value: 'all', label: 'All Stock Levels' },
     { value: 'in_stock', label: 'In Stock (>0)' },
@@ -233,16 +243,18 @@ export const Products: React.FC = () => {
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (selectedCategory !== 'all') count++;
+    if (selectedBrand !== 'all') count++;
     if (selectedStockStatus !== 'all') count++;
     if (sortBy !== 'newest') count++;
     return count;
-  }, [selectedCategory, selectedStockStatus, sortBy]);
+  }, [selectedCategory, selectedBrand, selectedStockStatus, sortBy]);
 
   /**
    * Reset all secondary filters and search query back to default view
    */
   const handleClearAllFilters = () => {
     setSelectedCategory('all');
+    setSelectedBrand('all');
     setSelectedStockStatus('all');
     setSortBy('newest');
     setSearchQuery('');
@@ -270,6 +282,11 @@ export const Products: React.FC = () => {
           selectedCategory === 'all' ||
           String(p.categoryId || p.category?.id) === selectedCategory;
 
+        // 2b. Brand Filter
+        const matchesBrand =
+          selectedBrand === 'all' ||
+          String(p.brandId || p.brand?.id || '') === selectedBrand;
+
         // 3. Stock Status Filter
         const totalStock = (p.variants || []).reduce((acc, cur) => acc + (cur.stock || 0), 0);
         const matchesStock =
@@ -278,7 +295,7 @@ export const Products: React.FC = () => {
           (selectedStockStatus === 'low_stock' && totalStock > 0 && totalStock <= 5) ||
           (selectedStockStatus === 'out_of_stock' && totalStock === 0);
 
-        return matchesSearch && matchesCategory && matchesStock;
+        return matchesSearch && matchesCategory && matchesBrand && matchesStock;
       })
       .sort((a, b) => {
         if (sortBy === 'name_asc') {
@@ -305,7 +322,7 @@ export const Products: React.FC = () => {
           b.id - a.id
         );
       });
-  }, [products, searchQuery, selectedCategory, selectedStockStatus, sortBy]);
+  }, [products, searchQuery, selectedCategory, selectedBrand, selectedStockStatus, sortBy]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage) || 1;
   const paginated = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -340,7 +357,7 @@ export const Products: React.FC = () => {
    */
   const handleProductDirectEdit = (e: React.MouseEvent, product: ProductItem) => {
     e.stopPropagation();
-    if (isRep) {
+    if (!isAdmin) {
       setInspectProduct(product);
       setActiveInspectImage(null);
     } else {
@@ -440,7 +457,7 @@ export const Products: React.FC = () => {
           <Button variant="outline" size="icon" onClick={() => { fetchAll(); fetchReturnInventory(); }}>
             <RefreshCw className={`size-4 ${loading || loadingReturns ? 'animate-spin' : ''}`} />
           </Button>
-          {!isRep && (
+          {isAdmin && (
             <Button onClick={() => navigate('/system/products/new')} className="gap-2">
               <Plus className="size-4" /> Add Product
             </Button>
@@ -596,6 +613,25 @@ export const Products: React.FC = () => {
                   }}
                   placeholder="All Categories"
                   searchPlaceholder="Search category..."
+                  dark={dark}
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              {/* Brand Filter */}
+              <div className="min-w-0">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Brand
+                </label>
+                <SearchableSelect
+                  options={brandOptions}
+                  value={selectedBrand}
+                  onValueChange={(val) => {
+                    setSelectedBrand(val);
+                    if (currentPage !== 1) setCurrentPage(1);
+                  }}
+                  placeholder="All Brands"
+                  searchPlaceholder="Search brand..."
                   dark={dark}
                   className="h-9 text-xs"
                 />
@@ -807,10 +843,10 @@ export const Products: React.FC = () => {
                           ) : null}
                           {/* Prominently clickable Product ID */}
                           <Link
-                            to={isRep ? '#' : `/system/products/${p.id}/edit`}
+                            to={!isAdmin ? '#' : `/system/products/${p.id}/edit`}
                             onClick={(e) => handleProductDirectEdit(e, p)}
                             className="font-mono text-[10px] font-semibold text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded transition-colors ml-auto"
-                            title={isRep ? "Inspect product details" : `Edit product #${p.id}`}
+                            title={!isAdmin ? "Inspect product details" : `Edit product #${p.id}`}
                           >
                             #{p.id}
                           </Link>
@@ -818,10 +854,10 @@ export const Products: React.FC = () => {
                         {/* Prominently clickable Product Name */}
                         <h3 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-zinc-100 line-clamp-1 mt-1">
                           <Link
-                            to={isRep ? '#' : `/system/products/${p.id}/edit`}
+                            to={!isAdmin ? '#' : `/system/products/${p.id}/edit`}
                             onClick={(e) => handleProductDirectEdit(e, p)}
                             className="hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer transition-colors"
-                            title={isRep ? "Inspect product details" : `Edit ${p.name}`}
+                            title={!isAdmin ? "Inspect product details" : `Edit ${p.name}`}
                           >
                             {p.name}
                           </Link>
@@ -836,16 +872,21 @@ export const Products: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80 text-[11px]">
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-500">Wholesale (Rep)</span>
-                        <span className="font-bold font-mono text-amber-600 dark:text-amber-400 text-xs">
-                          {v ? formatCurrency(v.wholesalePrice) : '-'}
+                        <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-500">Display Price</span>
+                        <span className="font-semibold font-mono text-slate-600 dark:text-zinc-300 text-xs">
+                          {v ? formatCurrency(v.displayPrice || v.retailPrice) : '-'}
                         </span>
                       </div>
                       <div className="flex flex-col text-right">
-                        <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-500">Retail (POS)</span>
+                        <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-500">Sale Price (POS)</span>
                         <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-xs">
                           {v ? formatCurrency(v.retailPrice) : '-'}
                         </span>
+                        {v && Number(v.displayPrice || 0) > Number(v.retailPrice || 0) && (
+                          <span className="text-[10px] font-semibold text-emerald-500">
+                            Normal Disc: -{formatCurrency(Number(v.displayPrice) - Number(v.retailPrice))}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -870,8 +911,8 @@ export const Products: React.FC = () => {
                     <TableHead>Product</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Variants</TableHead>
-                    <TableHead>Retail (POS)</TableHead>
-                    <TableHead>Wholesale (Rep)</TableHead>
+                    <TableHead>Sale Price</TableHead>
+                    <TableHead>Display Price</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -897,7 +938,7 @@ export const Products: React.FC = () => {
                             <div 
                               onClick={(e) => handleProductDirectEdit(e, p)}
                               className="relative size-10 rounded-lg overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900 shrink-0 flex items-center justify-center hover:border-indigo-500 dark:hover:border-indigo-400 transition-colors cursor-pointer group/thumb"
-                              title={isRep ? "Click to inspect product details" : `Click to edit ${p.name}`}
+                              title={!isAdmin ? "Click to inspect product details" : `Click to edit ${p.name}`}
                             >
                               {primaryImage ? (
                                 <img
@@ -916,18 +957,18 @@ export const Products: React.FC = () => {
                             <div className="flex flex-col">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <Link
-                                  to={isRep ? '#' : `/system/products/${p.id}/edit`}
+                                  to={!isAdmin ? '#' : `/system/products/${p.id}/edit`}
                                   onClick={(e) => handleProductDirectEdit(e, p)}
                                   className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer transition-colors"
-                                  title={isRep ? "Click to inspect product details" : `Click to edit ${p.name}`}
+                                  title={!isAdmin ? "Click to inspect product details" : `Click to edit ${p.name}`}
                                 >
                                   {p.name}
                                 </Link>
                                 <Link
-                                  to={isRep ? '#' : `/system/products/${p.id}/edit`}
+                                  to={!isAdmin ? '#' : `/system/products/${p.id}/edit`}
                                   onClick={(e) => handleProductDirectEdit(e, p)}
                                   className="font-mono text-[10px] text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer bg-slate-100 dark:bg-zinc-800/80 px-1.5 py-0.5 rounded transition-colors"
-                                  title={isRep ? "Click to inspect product details" : `Click to edit product #${p.id}`}
+                                  title={!isAdmin ? "Click to inspect product details" : `Click to edit product #${p.id}`}
                                 >
                                   #{p.id}
                                 </Link>
@@ -941,12 +982,22 @@ export const Products: React.FC = () => {
                           </div>
                         </TableCell>
                         <TableCell><Badge variant="secondary">{p.category?.name || 'General'}</Badge></TableCell>
-                        <TableCell>{p.variants?.length || 0} Variants</TableCell>
-                        <TableCell className="font-semibold text-emerald-500">
-                          {v ? formatCurrency(v.retailPrice) : '-'}
+                        <TableCell>
+                          <div className="text-xs font-medium">{p.variants?.length || 0} Variants</div>
+                          {p.brand?.name && (
+                            <div className="text-[10px] text-slate-500 dark:text-zinc-400">{p.brand.name}</div>
+                          )}
                         </TableCell>
-                        <TableCell className="font-semibold text-amber-500">
-                          {v ? formatCurrency(v.wholesalePrice) : '-'}
+                        <TableCell className="font-semibold text-emerald-500">
+                          <div>{v ? formatCurrency(v.retailPrice) : '-'}</div>
+                          {v && Number(v.displayPrice || 0) > Number(v.retailPrice || 0) && (
+                            <div className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                              -{formatCurrency(Number(v.displayPrice) - Number(v.retailPrice))}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-600 dark:text-zinc-300">
+                          {v ? formatCurrency(v.displayPrice || v.retailPrice) : '-'}
                         </TableCell>
                         <TableCell>
                           <Badge variant={stock > 10 ? 'success' : 'destructive'} dot>
@@ -967,7 +1018,7 @@ export const Products: React.FC = () => {
                               }}>
                                 <ShoppingBag className="size-3.5 mr-1" /> Inspect Details
                               </DropdownMenuItem>
-                              {!isRep && (
+                              {isAdmin && (
                                 <DropdownMenuItem onClick={() => navigate(`/system/products/${p.id}/edit`)}>
                                   <Edit className="size-3.5 mr-1" /> Edit
                                 </DropdownMenuItem>
@@ -1282,7 +1333,7 @@ export const Products: React.FC = () => {
 
                           {/* Action */}
                           <TableCell className="text-right">
-                            {!isRep && (
+                            {isAdmin && (
                               remaining > 0 ? (
                                 <Button
                                   type="button"
@@ -1323,7 +1374,7 @@ export const Products: React.FC = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge variant="secondary">{inspectProduct.category?.name || 'General'}</Badge>
                       {inspectProduct.isFeatured && <Badge variant="outline" className="text-amber-500 border-amber-500/30">Featured</Badge>}
-                      {isRep && <Badge variant="outline" className="text-blue-500 border-blue-500/30">Representative View</Badge>}
+                      {!isAdmin && <Badge variant="outline" className="text-blue-500 border-blue-500/30">Cashier Read-Only</Badge>}
                     </div>
                     <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                       {inspectProduct.name}
@@ -1412,8 +1463,8 @@ export const Products: React.FC = () => {
                         <tr className="border-b bg-slate-50 dark:bg-zinc-900/80 text-slate-500 dark:text-zinc-400 font-semibold text-[11px]">
                           <th className="p-2 sm:p-2.5">Size / Color</th>
                           <th className="p-2 sm:p-2.5 font-mono">SKU / Barcode</th>
-                          <th className="p-2 sm:p-2.5 text-right">Wholesale</th>
-                          <th className="p-2 sm:p-2.5 text-right">Retail</th>
+                          <th className="p-2 sm:p-2.5 text-right">Display</th>
+                          <th className="p-2 sm:p-2.5 text-right">Sale Price</th>
                           <th className="p-2 sm:p-2.5 text-center">Stock</th>
                         </tr>
                       </thead>
@@ -1427,10 +1478,10 @@ export const Products: React.FC = () => {
                               <div>{vr.sku || '-'}</div>
                               {vr.barcode && <div className="text-[10px] text-slate-400">{vr.barcode}</div>}
                             </td>
-                            <td className="p-2 sm:p-2.5 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
-                              {formatCurrency(vr.wholesalePrice)}
+                            <td className="p-2 sm:p-2.5 text-right font-mono text-slate-600 dark:text-zinc-300">
+                              {formatCurrency(vr.displayPrice || vr.retailPrice)}
                             </td>
-                            <td className="p-2 sm:p-2.5 text-right font-mono text-slate-700 dark:text-zinc-300">
+                            <td className="p-2 sm:p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                               {formatCurrency(vr.retailPrice)}
                             </td>
                             <td className="p-2 sm:p-2.5 text-center">
@@ -1446,12 +1497,12 @@ export const Products: React.FC = () => {
                 </div>
               </div>
 
-              {/* Read-Only Modal Actions: No edit/delete for REP */}
+              {/* Read-Only Modal Actions: No edit/delete for CASHIER */}
               <div className="sticky bottom-0 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-sm pt-3 pb-1 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
                 <Button variant="outline" size="sm" onClick={() => setInspectProduct(null)}>
                   Close
                 </Button>
-                {!isRep && (
+                {isAdmin && (
                   <Button
                     size="sm"
                     onClick={() => {

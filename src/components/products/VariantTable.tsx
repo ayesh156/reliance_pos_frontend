@@ -324,24 +324,24 @@ export const VariantTable: React.FC<VariantTableProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                      Wholesale Price (Rs.)
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Display Price (Rs.)
                     </label>
                     <Input
                       type="number"
                       step="any"
                       min="0"
-                      value={v.wholesalePrice ?? 0}
-                      onChange={(e) => updateField(v.key, 'wholesalePrice', Number(e.target.value) || 0)}
+                      value={v.displayPrice ?? v.retailPrice ?? 0}
+                      onChange={(e) => updateField(v.key, 'displayPrice', Number(e.target.value) || 0)}
                       onFocus={handleFocus}
                       placeholder="0.00"
-                      className="h-9 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50/30 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/50"
+                      className="h-9 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 bg-slate-50/50 dark:bg-zinc-950/50"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                      Retail Price (Rs.)
+                      Sale Price (Rs.)
                     </label>
                     <Input
                       type="number"
@@ -400,8 +400,8 @@ export const VariantTable: React.FC<VariantTableProps> = ({
               <th className="p-2 text-left">SKU</th>
               <th className="p-2 text-left">Barcode</th>
               <th className="p-2 text-right">Cost (Rs)</th>
-              <th className="p-2 text-right">Wholesale (Rs)</th>
-              <th className="p-2 text-right">Retail (Rs)</th>
+              <th className="p-2 text-right">Display (Rs)</th>
+              <th className="p-2 text-right">Sale (Rs)</th>
               <th className="p-2 text-center">Stock</th>
               <th className="p-2 text-center w-14">Action</th>
             </tr>
@@ -494,26 +494,29 @@ export const VariantTable: React.FC<VariantTableProps> = ({
 
                     {/* Cost Price */}
                     <td className={`p-2 text-right font-mono ${
-                      (Number(v.wholesalePrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.wholesalePrice || 0)) ||
-                      (Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0))
+                      Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0)
                         ? 'text-amber-600 dark:text-amber-400 font-bold bg-amber-50/50 dark:bg-amber-950/20'
                         : 'text-slate-500 dark:text-zinc-400'
                     }`}>
-                      {((Number(v.wholesalePrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.wholesalePrice || 0)) ||
-                        (Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0))) && (
-                        <span title="Warning: Cost exceeds selling price — check for typo" className="mr-1 inline-block">⚠️</span>
+                      {Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0) && (
+                        <span title="Warning: Cost exceeds Sale Price — check for typo" className="mr-1 inline-block">⚠️</span>
                       )}
                       Rs. {Number(v.costPrice || 0).toLocaleString()}
                     </td>
 
-                    {/* Wholesale Price */}
-                    <td className="p-2 text-right font-semibold text-amber-600 dark:text-amber-400 font-mono">
-                      Rs. {Number(v.wholesalePrice || 0).toLocaleString()}
+                    {/* Display Price */}
+                    <td className="p-2 text-right font-semibold text-slate-600 dark:text-zinc-300 font-mono">
+                      Rs. {Number(v.displayPrice || v.retailPrice || 0).toLocaleString()}
                     </td>
 
-                    {/* Retail Price */}
+                    {/* Sale Price + Auto Normal Discount Badge */}
                     <td className="p-2 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                      Rs. {Number(v.retailPrice || 0).toLocaleString()}
+                      <div>Rs. {Number(v.retailPrice || 0).toLocaleString()}</div>
+                      {Number(v.displayPrice || 0) > Number(v.retailPrice || 0) && (
+                        <div className="text-[10px] font-medium text-emerald-500">
+                          -Rs. {(Number(v.displayPrice) - Number(v.retailPrice)).toLocaleString()} disc.
+                        </div>
+                      )}
                     </td>
 
                     {/* Stock */}

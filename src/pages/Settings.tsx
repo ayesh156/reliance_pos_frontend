@@ -45,7 +45,7 @@ interface StaffUser {
   id: number;
   name: string;
   email: string;
-  role: 'ADMIN' | 'STAFF' | 'CASHIER' | 'REP';
+  role: 'ADMIN' | 'CASHIER';
   active: boolean;
   permissions?: string[];
   createdAt: string;
@@ -61,8 +61,8 @@ interface ModulePermissionDef {
 const AVAILABLE_MODULES: ModulePermissionDef[] = [
   {
     id: 'pos',
-    label: 'POS & Quick Invoice',
-    description: 'Cashier checkout, retail billing, thermal receipts',
+    label: 'Quick Invoice (POS)',
+    description: 'Cashier checkout, retail billing, 80mm thermal receipts',
     icon: MonitorSmartphone,
   },
   {
@@ -72,111 +72,59 @@ const AVAILABLE_MODULES: ModulePermissionDef[] = [
     icon: FileText,
   },
   {
-    id: 'orders',
-    label: 'Sales Orders',
-    description: 'Presales wholesale orders, order bookings & confirmations',
-    icon: ClipboardList,
-  },
-  {
     id: 'products',
-    label: 'Products & Attributes',
-    description: 'Catalog items, inventory variants, barcodes, pricing, tags',
+    label: 'Products Catalog',
+    description: 'Catalog items, variants, barcodes, 3-tier retail pricing',
     icon: ShoppingBag,
   },
   {
     id: 'customers',
     label: 'Customers Directory',
-    description: 'Wholesale & retail accounts, credit limits, phone records',
+    description: 'Retail customer accounts, credit limits, due settlements',
     icon: Users,
-  },
-  {
-    id: 'production',
-    label: 'Garment Production',
-    description: 'Cutting orders, fabric batches, yield tracking, stages',
-    icon: Factory,
-  },
-  {
-    id: 'line',
-    label: 'Sewing Line Stage',
-    description: 'Assembly line operator tracking, piece counts, rejects',
-    icon: Shirt,
-  },
-  {
-    id: 'wash',
-    label: 'Garment Wash Stage',
-    description: 'Washing plant dispatch, shrinkage inspection, finished stock',
-    icon: Waves,
-  },
-  {
-    id: 'finishing',
-    label: 'Finishing Stage (Iron & Pack)',
-    description: 'Post-wash ironing, folding, packing, and finishing batches tracking',
-    icon: Sparkles,
-  },
-  {
-    id: 'materials',
-    label: 'Raw Materials & Stock',
-    description: 'Fabric rolls, button inventory, suppliers, purchase orders',
-    icon: Boxes,
-  },
-  {
-    id: 'expenses',
-    label: 'Expenses & Operational Payments',
-    description: 'Record overheads, manage dynamic expense categories, and monitor company outflows',
-    icon: Wallet,
   },
   {
     id: 'reports',
     label: 'Reports & Analytics',
-    description: 'Sales summaries, gross margins, fabric yields, analytics',
+    description: 'Sales & Profit, COGS, returns, inventory, brands, cheques',
     icon: BarChart3,
   },
   {
     id: 'settings',
     label: 'System Settings',
-    description: 'Company profile, thermal printer setup, storefront styling',
+    description: 'Shop profile, 80mm thermal printer setup, user access',
     icon: SettingsIcon,
   },
 ];
 
 const ROLE_BADGES: Record<string, { label: string; color: string }> = {
   ADMIN: { label: 'Administrator', color: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20' },
-  STAFF: { label: 'Back Office Staff', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' },
   CASHIER: { label: 'POS Cashier', color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' },
-  REP: { label: 'Wholesale Sales Rep', color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
 };
 
 const ROLE_OPTIONS: SearchableSelectOption[] = [
-  { value: 'STAFF', label: 'Back Office Staff (Inventory & Stock)', icon: <Briefcase className="w-3.5 h-3.5 text-blue-500" /> },
-  { value: 'CASHIER', label: 'POS Cashier (Retail Billing Only)', icon: <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" /> },
-  { value: 'REP', label: 'Sales Rep (Wholesale Orders Only)', icon: <Users className="w-3.5 h-3.5 text-amber-500" /> },
+  { value: 'CASHIER', label: 'POS Cashier (Retail Billing & Read-Only Catalog)', icon: <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" /> },
   { value: 'ADMIN', label: 'System Administrator (Full Control)', icon: <ShieldAlert className="w-3.5 h-3.5 text-red-500" /> },
 ];
 
 export const Settings: React.FC = () => {
-  const { user: currentUser, isAdmin, isRep } = useAuth();
+  const { user: currentUser, isAdmin } = useAuth();
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<string>(isAdmin && !isRep ? 'staff' : 'general');
-
-  useEffect(() => {
-    if (isRep && activeTab === 'staff') {
-      setActiveTab('general');
-    }
-  }, [isRep, activeTab]);
+  const [activeTab, setActiveTab] = useState<string>(isAdmin ? 'staff' : 'general');
   const [storeSettings, setStoreSettings] = useState<Record<string, string>>({});
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [formData, setFormData] = useState({
-    STORE_NAME: 'Reliance Retail & Wholesale Suite',
+    STORE_NAME: 'Reliance Retail POS',
     STORE_PHONE: '0771234567',
     STORE_ADDRESS: 'No. 123, Main Street, Colombo, Sri Lanka',
     CURRENCY_SYMBOL: 'Rs.',
-    RECEIPT_HEADER: 'Welcome to Reliance Retail & Wholesale',
+    RECEIPT_HEADER: 'Welcome to Reliance Retail POS',
     RECEIPT_FOOTER: 'Thank you for shopping with us!',
     THERMAL_PAPER_WIDTH: '80mm',
-    STORE_TAGLINE: 'Quality Garments & Fabrics Wholesale',
+    STORE_TAGLINE: 'Quality Retail Garments',
     WHATSAPP_SUPPORT: '+94771234567',
   });
 
@@ -203,14 +151,14 @@ export const Settings: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('STAFF');
+  const [role, setRole] = useState('CASHIER');
 
   // Edit User Credentials Modal State
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editRole, setEditRole] = useState<'ADMIN' | 'STAFF' | 'CASHIER' | 'REP'>('STAFF');
+  const [editRole, setEditRole] = useState<'ADMIN' | 'CASHIER'>('CASHIER');
   const [editPassword, setEditPassword] = useState('');
   const [showPlainPassword, setShowPlainPassword] = useState(false);
   const [updatingCredentials, setUpdatingCredentials] = useState(false);
@@ -304,13 +252,11 @@ export const Settings: React.FC = () => {
     setPermissionsUser(targetUser);
     if (targetUser.role === 'ADMIN') {
       setSelectedPermissions(AVAILABLE_MODULES.map(m => m.id));
-    } else if (targetUser.role === 'STAFF') {
+    } else {
       const perms = targetUser.permissions && targetUser.permissions.length > 0
         ? targetUser.permissions
-        : ['production', 'line', 'wash', 'finishing', 'materials'];
+        : ['pos', 'invoices', 'products', 'customers', 'reports'];
       setSelectedPermissions([...perms]);
-    } else {
-      setSelectedPermissions(targetUser.permissions ? [...targetUser.permissions] : []);
     }
     setShowPermissionsModal(true);
   };
@@ -443,7 +389,7 @@ export const Settings: React.FC = () => {
       setName('');
       setEmail('');
       setPassword('');
-      setRole('STAFF');
+      setRole('CASHIER');
       setShowAddModal(false);
       fetchUsers();
     } catch (err: any) {
@@ -524,40 +470,32 @@ export const Settings: React.FC = () => {
                 {activeTab === 'staff' && <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                 {activeTab === 'general' && <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                 {activeTab === 'pos' && <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
-                {activeTab === 'storefront' && <Palette className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                 <span className="font-semibold text-slate-800 dark:text-zinc-100 truncate">
-                  {activeTab === 'staff' && 'Staff & Access Control'}
-                  {activeTab === 'general' && 'Company Profile'}
-                  {activeTab === 'pos' && 'POS & Thermal'}
-                  {activeTab === 'storefront' && 'Storefront'}
+                  {activeTab === 'staff' && 'User & Access Control'}
+                  {activeTab === 'general' && 'Shop Profile'}
+                  {activeTab === 'pos' && 'POS & 80mm Thermal'}
                 </span>
               </div>
             </SelectTrigger>
             <SelectContent className="bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
-              {isAdmin && !isRep && (
+              {isAdmin && (
                 <SelectItem value="staff">
                   <div className="flex items-center gap-2">
                     <Users className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                    <span>Staff &amp; Access Control</span>
+                    <span>User &amp; Access Control</span>
                   </div>
                 </SelectItem>
               )}
               <SelectItem value="general">
                 <div className="flex items-center gap-2">
                   <Building2 className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                  <span>Company Profile</span>
+                  <span>Shop Profile</span>
                 </div>
               </SelectItem>
               <SelectItem value="pos">
                 <div className="flex items-center gap-2">
                   <Receipt className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                  <span>POS &amp; Thermal</span>
-                </div>
-              </SelectItem>
-              <SelectItem value="storefront">
-                <div className="flex items-center gap-2">
-                  <Palette className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                  <span>Storefront</span>
+                  <span>POS &amp; 80mm Thermal</span>
                 </div>
               </SelectItem>
             </SelectContent>
@@ -567,25 +505,22 @@ export const Settings: React.FC = () => {
         {/* Tablet & Desktop Horizontal Tabs (sm:flex) */}
         <div className="hidden sm:block w-full">
           <TabsList className="h-auto flex overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap gap-2 p-1 bg-slate-100 dark:bg-zinc-900/80 rounded-xl border border-slate-200 dark:border-zinc-800 w-auto justify-start">
-            {isAdmin && !isRep && (
+            {isAdmin && (
               <TabsTrigger value="staff" className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold shrink-0 min-h-[38px] rounded-lg">
-                <Users className="w-3.5 h-3.5" /> Staff &amp; Access
+                <Users className="w-3.5 h-3.5" /> User &amp; Access
               </TabsTrigger>
             )}
             <TabsTrigger value="general" className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold shrink-0 min-h-[38px] rounded-lg">
-              <Building2 className="w-3.5 h-3.5" /> Company Profile
+              <Building2 className="w-3.5 h-3.5" /> Shop Profile
             </TabsTrigger>
             <TabsTrigger value="pos" className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold shrink-0 min-h-[38px] rounded-lg">
-              <Receipt className="w-3.5 h-3.5" /> POS &amp; Thermal
-            </TabsTrigger>
-            <TabsTrigger value="storefront" className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold shrink-0 min-h-[38px] rounded-lg">
-              <Palette className="w-3.5 h-3.5" /> Storefront
+              <Receipt className="w-3.5 h-3.5" /> POS &amp; 80mm Thermal
             </TabsTrigger>
           </TabsList>
         </div>
 
-        {/* ── TAB 1: Staff & Access Control (Active) ── */}
-        {!isRep && isAdmin && (
+        {/* ── TAB 1: User & Access Control (Active) ── */}
+        {isAdmin && (
           <TabsContent value="staff" className="space-y-4">
           {!isAdmin ? (
             <AccessDenied requiredRole="ADMIN" />
@@ -785,23 +720,9 @@ export const Settings: React.FC = () => {
 
                             <TableCell>
                               <Badge
-                                variant={
-                                  u.role === 'ADMIN'
-                                    ? 'destructive'
-                                    : u.role === 'REP'
-                                      ? 'warning'
-                                      : u.role === 'CASHIER'
-                                        ? 'success'
-                                        : 'info'
-                                }
+                                variant={u.role === 'ADMIN' ? 'destructive' : 'success'}
                               >
-                                {u.role === 'ADMIN'
-                                  ? 'Administrator'
-                                  : u.role === 'REP'
-                                    ? 'Sales Rep'
-                                    : u.role === 'CASHIER'
-                                      ? 'POS Cashier'
-                                      : 'Staff'}
+                                {u.role === 'ADMIN' ? 'Administrator' : 'POS Cashier'}
                               </Badge>
                             </TableCell>
 

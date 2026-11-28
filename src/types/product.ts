@@ -1,3 +1,14 @@
+export interface BrandItem {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  isActive?: boolean;
+  _count?: {
+    products: number;
+  };
+}
+
 export interface VariantItem {
   id?: number;
   key: string;
@@ -5,34 +16,23 @@ export interface VariantItem {
   color: string;
   sku: string;
   barcode: string;
-  costPrice: number;
+  costPrice?: number;
+  displayPrice?: number;
   retailPrice: number;
-  wholesalePrice: number;
+  wholesalePrice?: number;
   comparePrice?: number;
   stock: number;
-  // Direct primary catalog image assigned to this variant
   imageUrl?: string;
-  // Multiple assigned gallery images
   imageUrls?: string[];
-  // Zero-based indexes from catalog images gallery
   imageIndexes?: number[];
 }
 
 export type ProductVariant = VariantItem;
 
-export interface ReviewItem {
-  key: string;
-  reviewerName: string;
-  reviewerPhoto?: string;
-  description?: string;
-  rating: number;
-}
-
 export interface ProductImageItem {
   id: number;
   imageUrl: string;
   order: number;
-  // Linked variant reference from database relation
   variantId?: number | null;
   isWebImage?: boolean;
   tag?: string | null;
@@ -46,9 +46,12 @@ export interface ProductItem {
   searchKey?: string;
   categoryId: number;
   category?: { id: number; name: string };
+  brandId?: number | null;
+  brand?: { id: number; name: string } | null;
+  sourceType?: 'IN_HOUSE' | 'INDIAN' | 'EXTERNAL' | string;
+  supplierName?: string | null;
   isFeatured?: boolean;
   variants: VariantItem[];
-  reviews?: ReviewItem[];
   images?: ProductImageItem[];
   image?: string;
   createdAt: string;

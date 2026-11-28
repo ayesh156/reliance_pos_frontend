@@ -71,7 +71,6 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { openWhatsAppChat, generateCustomerInvoiceWhatsAppMessage } from '../utils/whatsapp';
 import { resolveImageUrl, handleImageError } from '../utils/imageUrl';
 import { ReturnSplitModal } from '../components/pos/ReturnSplitModal';
-import { SalesRepCommissionCard } from '../components/pos/SalesRepCommissionCard';
 
 
 interface CatalogVariant {
@@ -80,13 +79,16 @@ interface CatalogVariant {
   color: string;
   sku: string;
   barcode: string | null;
+  displayPrice?: number;
   retailPrice: number;
-  wholesalePrice: number;
+  wholesalePrice?: number;
   stock: number;
   product: {
     id: number;
     name: string;
     searchKey?: string | null;
+    brandId?: number | null;
+    brand?: { id: number; name: string } | null;
     category?: { name: string };
     images?: { imageUrl: string }[];
   };
@@ -103,18 +105,18 @@ interface CartItem {
   selectedColor?: string;
   sku: string;
   imageUrl?: string;
+  displayPrice?: number;
   unitPrice: number;
+  normalDiscount?: number;
   sellingPrice?: number;
   quantity: number;
   qty?: number;
   maxStock: number;
   itemKey?: string;
-  // ⭐ Item-wise discount support
   discount?: number;
   discountInput?: number | '';
   discountType?: 'FIXED' | 'PERCENT';
   showDiscount?: boolean;
-  // ⭐ Return Item Mode
   isReturn?: boolean;
   returnReason?: 'UNSOLD' | 'DAMAGED';
 }
@@ -148,38 +150,25 @@ export interface ChequeEntry {
  */
 export const QuickInvoicePage: React.FC = () => {
   const { resolvedTheme } = useTheme();
-  const { user, isRep } = useAuth();
+  const { user } = useAuth();
   const dark = resolvedTheme === 'dark';
 
   const [catalog, setCatalog] = useState<CatalogVariant[]>([]);
   const [customers, setCustomers] = useState<PosCustomer[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingCustomerBalance, setLoadingCustomerBalance] = useState(false);
-    const [searchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   const editInvoiceId = searchParams.get('editInvoiceId');
   const convertOrderId = searchParams.get('convertOrderId');
   const isReturnBillMode = searchParams.get('mode') === 'return';
 
-  // Mode: Retail vs Wholesale (Locked to Wholesale for REP)
-  const isRepUser = isRep || user?.role === 'REP';
-  const [pricingMode, setPricingMode] = useState<'RETAIL' | 'WHOLESALE'>(() => {
-    if (isRepUser) return 'WHOLESALE';
-    const modeParam = searchParams.get('mode')?.toUpperCase();
-    if (modeParam === 'RETAIL') return 'RETAIL';
-    if (modeParam === 'WHOLESALE') return 'WHOLESALE';
-    const tierParam = searchParams.get('tier')?.toLowerCase();
-    if (tierParam === 'r') return 'RETAIL';
-    if (tierParam === 'w') return 'WHOLESALE';
-    return 'WHOLESALE';
-  });
-
-  useEffect(() => {
-    if (isRepUser) {
-      setPricingMode('WHOLESALE');
-    }
-  }, [isRepUser]);
+  // Standalone Retail POS Mode: strictly locked to RETAIL
+  const isRepUser = false;
+  const pricingMode: 'RETAIL' = 'RETAIL';
+  const setPricingMode = (_mode: 'RETAIL' | 'WHOLESALE') => {};
+  const [selectedBrandFilter, setSelectedBrandFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -199,7 +188,7 @@ export const QuickInvoicePage: React.FC = () => {
   const [clientGivenCash, setClientGivenCash] = useState<string>('');
   const [excessMode, setExcessMode] = useState<'CHANGE' | 'SETTLE_DUE'>('CHANGE');
   // Payment methods: Cash, Card, Bank Transfer, Cheque, and Credit (default to CREDIT when no cash is tendered)
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHEQUE' | 'CREDIT'>('CREDIT');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHEQUE' | 'CREDIT'>('CASH');
   const [paymentNote, setPaymentNote] = useState<string>('');
   const [showNoteInput, setShowNoteInput] = useState<boolean>(false);
   const [previousDue, setPreviousDue] = useState<number>(0);
@@ -906,7 +895,7 @@ export const QuickInvoicePage: React.FC = () => {
         setClientGivenCash('');
         setSplitPayments([]);
         setCheques([{ id: '1', chequeNumber: '', bankName: '', chequeDate: new Date().toISOString().split('T')[0], amount: '' }]);
-        setPaymentMethod('CREDIT');
+        setPaymentMethod('CASH');
 
         // 4. Hydrate Line Items and their specific discount properties cleanly matching CartItem schema
         let convertedCart: CartItem[] = [];
@@ -1048,7 +1037,11 @@ export const QuickInvoicePage: React.FC = () => {
       return;
     }
 
-    const price = pricingMode === 'WHOLESALE' ? variant.wholesalePrice : variant.retailPrice;
+    const salePrice = Number(variant.retailPrice) || 0;
+    const displayPrice = variant.displayPrice && Number(variant.displayPrice) > 0
+      ? Number(variant.displayPrice)
+      : salePrice;
+    const normalDiscount = Math.max(0, displayPrice - salePrice);
 
     // Check total quantity of this physical variant row in cart
     const currentTotalQtyForVariant = cart
@@ -1081,7 +1074,9 @@ export const QuickInvoicePage: React.FC = () => {
           selectedColor: colorText,
           sku: variant.sku,
           imageUrl: variant.product.images?.[0]?.imageUrl,
-          unitPrice: price,
+          displayPrice,
+          unitPrice: salePrice,
+          normalDiscount,
           quantity: qtyToAdd,
           maxStock: Math.max(qtyToAdd, variant.stock),
           itemKey: `${variant.id}_${Date.now()}`,
@@ -1114,7 +1109,11 @@ export const QuickInvoicePage: React.FC = () => {
       targetQty = variant.stock;
     }
 
-    const price = pricingMode === 'WHOLESALE' ? variant.wholesalePrice : variant.retailPrice;
+    const salePrice = Number(variant.retailPrice) || 0;
+    const displayPrice = variant.displayPrice && Number(variant.displayPrice) > 0
+      ? Number(variant.displayPrice)
+      : salePrice;
+    const normalDiscount = Math.max(0, displayPrice - salePrice);
     const sizeText = (variant as any).sizes || variant.size || '';
     const colorText = (variant as any).colors || variant.color || '';
 
@@ -1147,7 +1146,9 @@ export const QuickInvoicePage: React.FC = () => {
             selectedColor: colorText,
             sku: variant.sku,
             imageUrl: variant.product.images?.[0]?.imageUrl,
-            unitPrice: price,
+            displayPrice,
+          unitPrice: salePrice,
+          normalDiscount,
             quantity: targetQty,
             maxStock: Math.max(targetQty, variant.stock),
             itemKey: `${variant.id}_${Date.now()}`,
@@ -1343,8 +1344,14 @@ export const QuickInvoicePage: React.FC = () => {
     }
     if (!isNaN(rawVal) && rawVal >= 0) {
       const updatedDisc = calculateLineDiscount(rawVal, targetItem.quantity, targetItem.discountType, targetItem.discountInput);
+      const dispPrice = targetItem.displayPrice && targetItem.displayPrice > 0 ? targetItem.displayPrice : targetItem.unitPrice;
+      const updatedNormalDisc = Math.max(0, dispPrice - rawVal);
       setCart((prev) =>
-        prev.map((i, idx) => (idx === itemIndex ? { ...i, unitPrice: rawVal, discount: updatedDisc } : i))
+        prev.map((i, idx) =>
+          idx === itemIndex
+            ? { ...i, unitPrice: rawVal, normalDiscount: updatedNormalDisc, discount: updatedDisc }
+            : i
+        )
       );
     }
     setEditingPriceIndex(null);
@@ -1681,8 +1688,11 @@ export const QuickInvoicePage: React.FC = () => {
    */
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return catalog;
     return catalog.filter((v) => {
+      if (selectedBrandFilter !== 'all' && String(v.product?.brandId || v.product?.brand?.id || '') !== selectedBrandFilter) {
+        return false;
+      }
+      if (!q) return true;
       const nameMatch = v.product?.name ? v.product.name.toLowerCase().includes(q) : false;
       const skuMatch = v.sku ? v.sku.toLowerCase().includes(q) : false;
       const barcodeMatch = v.barcode ? v.barcode.toLowerCase().includes(q) : false;
@@ -1691,7 +1701,7 @@ export const QuickInvoicePage: React.FC = () => {
       const colorMatch = v.color ? v.color.toLowerCase().includes(q) : false;
       return nameMatch || skuMatch || barcodeMatch || searchKeyMatch || sizeMatch || colorMatch;
     });
-  }, [catalog, searchQuery]);
+  }, [catalog, searchQuery, selectedBrandFilter]);
 
   const totalPages = Math.ceil(filteredCatalog.length / itemsPerPage) || 1;
   const paginatedCatalog = useMemo(() => {
@@ -1809,11 +1819,32 @@ export const QuickInvoicePage: React.FC = () => {
     };
   }, [cart, discountInput, discountType, originalInvoice]);
 
+  // Dual-Level Discount Engine Calculations:
+  // Level 1: Normal Item Discount = sum(max(0, displayPrice - salePrice) * qty)
+  // Level 2: Extra Bill Discount  = discountAmount (% or Rs. applied to Sale Subtotal)
+  const grossDisplayTotal = useMemo(() => {
+    return cart.reduce((sum, item) => {
+      if (item.isReturn) return sum;
+      const disp = item.displayPrice && item.displayPrice > 0 ? item.displayPrice : item.unitPrice;
+      return sum + disp * item.quantity;
+    }, 0);
+  }, [cart]);
+
+  const totalNormalDiscount = useMemo(() => {
+    return cart.reduce((sum, item) => {
+      if (item.isReturn) return sum;
+      const disp = item.displayPrice && item.displayPrice > 0 ? item.displayPrice : item.unitPrice;
+      const unitNorm = Math.max(0, disp - item.unitPrice);
+      return sum + unitNorm * item.quantity;
+    }, 0);
+  }, [cart]);
+
   const grossSubtotal = grossSaleSubtotal - grossReturnSubtotal;
   const totalItemDiscounts = saleItemDiscounts;
   const subtotal = netSaleBeforeBill;
   const discountAmount = numericOrderDiscount;
   const total = calculatedTotalAmount;
+  const totalCustomerSavings = totalNormalDiscount + totalItemDiscounts + discountAmount;
 
   const isNetCredit = total < 0;
   const netCreditValue = isNetCredit ? Math.abs(total) : 0;
@@ -1821,33 +1852,6 @@ export const QuickInvoicePage: React.FC = () => {
   const cashRefundAmount = (netCreditValue > 0 && paymentMethod !== 'CREDIT')
     ? (previousDue <= 0 ? netCreditValue : Math.max(0, netCreditValue - previousDue))
     : 0;
-
-  /**
-   * Sales Rep Settlement & Commission Calculation
-   */
-  const repCommissionData = useMemo(() => {
-    const repObj =
-      selectedCustomer?.rep ||
-      (originalInvoice?.user?.role === 'REP' ? originalInvoice.user : null) ||
-      (originalInvoice?.customer?.rep) ||
-      (isRepUser ? user : null);
-
-    if (!repObj) return null;
-
-    const commissionRate = 0.05; // 5% wholesale sales rep commission standard
-    const initialBase = effectiveNetSale + effectiveReturnCredit;
-    const initialEarning = Math.round(initialBase * commissionRate);
-    const returnDeduction = Math.round(effectiveReturnCredit * commissionRate);
-    const netRepPayable = Math.max(0, initialEarning - returnDeduction);
-
-    return {
-      repName: repObj.name || 'Assigned Rep',
-      commissionRatePct: 5,
-      initialEarning,
-      returnDeduction,
-      netRepPayable,
-    };
-  }, [selectedCustomer, originalInvoice, isRepUser, user, effectiveNetSale, effectiveReturnCredit]);
 
   // Client Cash parsing (dynamically treat empty, negative, or invalid input as 0)
   const parsedClientCash = Math.max(0, Number(clientGivenCash) || 0);
@@ -1989,12 +1993,8 @@ export const QuickInvoicePage: React.FC = () => {
     if (val !== '' && !isNaN(num) && num > 0) {
       if (num >= total && paymentMethod === 'CREDIT') {
         setPaymentMethod('CASH');
-      } else if (num < total && paymentMethod === 'CASH') {
-        setPaymentMethod('CREDIT');
-      }
-    } else if (val === '' || num === 0) {
-      if (paymentMethod === 'CASH') {
-        setPaymentMethod('CREDIT');
+      } else if (num < total && paymentMethod === 'CASH' && selectedCustomer) {
+        setPaymentMethod('CASH');
       }
     }
   };
@@ -2062,8 +2062,7 @@ export const QuickInvoicePage: React.FC = () => {
         creditLimit: newCustCreditLimit ? Number(newCustCreditLimit) : 0,
         notes: newCustNotes.trim() || undefined,
         outstandingBalance: parsedBalance,
-        // REP users strictly create wholesale customer partner accounts
-        type: isRepUser ? 'WHOLESALE' : (pricingMode === 'WHOLESALE' ? 'WHOLESALE' : 'RETAIL'),
+        type: 'RETAIL',
       });
       toast.success(`Customer "${created.name}" registered!`);
       const effectiveCustBal = Number(created.outstandingBalance) || parsedBalance;
@@ -2235,7 +2234,7 @@ export const QuickInvoicePage: React.FC = () => {
       }
 
       const payload = {
-        source: isRepUser ? 'POS_WHOLESALE' : (pricingMode === 'WHOLESALE' ? 'POS_WHOLESALE' : 'POS_RETAIL'),
+        source: 'POS_RETAIL',
         isReturnBill: isReturnBillMode || total < 0,
         customerId: !isWalkIn && selectedCust ? selectedCust.id : undefined,
         customerName: selectedCust ? selectedCust.name : 'Walk-in Customer',
@@ -2249,10 +2248,15 @@ export const QuickInvoicePage: React.FC = () => {
             : 0;
           const lineTotalReclaimed = lineItemDisc + lineBillDiscShare;
           const netReturnLine = Math.max(0, lineGross - lineTotalReclaimed);
+          const itemDisplayPrice = i.displayPrice && i.displayPrice > 0 ? Number(i.displayPrice) : Number(i.unitPrice);
+          const itemNormalDiscount = Math.max(0, itemDisplayPrice - Number(i.unitPrice));
 
           return {
             variantId: i.variantId,
             quantity: i.quantity,
+            displayPrice: itemDisplayPrice,
+            salePrice: Number(i.unitPrice) || 0,
+            normalDiscount: itemNormalDiscount,
             unitPrice: i.unitPrice,
             isReturn: Boolean(i.isReturn),
             returnReason: i.isReturn ? (i.returnReason || 'UNSOLD') : undefined,
@@ -2267,7 +2271,10 @@ export const QuickInvoicePage: React.FC = () => {
             selectedColor: i.color,
           };
         }),
+        grossDisplayTotal,
+        totalNormalDiscount,
         subtotal: grossSubtotal,
+        billDiscount: discountAmount,
         discount: totalItemDiscounts + discountAmount,
         discountType: discountType === 'PERCENT' ? 'PERCENT' : 'AMOUNT',
         discountValue: Number(discountInput) || 0,
@@ -2307,7 +2314,7 @@ export const QuickInvoicePage: React.FC = () => {
       setExcessMode('CHANGE');
       setPaymentNote('');
       setShowNoteInput(false);
-      setPaymentMethod('CREDIT');
+      setPaymentMethod('CASH');
       setSplitPayments([]);
 
       // Synchronize local customer cache with fresh outstanding balance
@@ -2391,6 +2398,9 @@ export const QuickInvoicePage: React.FC = () => {
                 ...(ri.product || {}),
                 name: resolvedName,
               },
+              displayPrice: snap?.displayPrice || ri.displayPrice || snap?.unitPrice || ri.unitPrice || 0,
+              salePrice: snap?.unitPrice || ri.salePrice || ri.unitPrice || 0,
+              normalDiscount: snap?.normalDiscount ?? ri.normalDiscount ?? 0,
               unitPrice: snap?.unitPrice || ri.unitPrice || ri.wholesalePrice || (ri.quantity ? ((ri.price || 0) + (ri.discount || 0)) / ri.quantity : 0),
               wholesalePrice: snap?.unitPrice || ri.wholesalePrice || ri.unitPrice,
               discount: snap?.discount !== undefined ? snap?.discount : (ri.discount || 0),
@@ -2408,6 +2418,9 @@ export const QuickInvoicePage: React.FC = () => {
           tenderedAmount: resolvedTendered,
           paidAmount: resolvedPaid,
           settledDueAmount: finalSettledDue,
+          grossDisplayTotal,
+          totalNormalDiscount,
+          billDiscount: discountAmount,
           subtotal: grossSubtotal,
           discount: totalItemDiscounts + discountAmount,
           discountAmount: discountAmount,
@@ -2499,6 +2512,9 @@ export const QuickInvoicePage: React.FC = () => {
           tenderedAmount: resolvedTendered,
           paidAmount: resolvedPaid,
           settledDueAmount: finalSettledDue,
+          grossDisplayTotal,
+          totalNormalDiscount,
+          billDiscount: discountAmount,
           subtotal: grossSubtotal,
           discount: totalItemDiscounts + discountAmount,
           discountAmount: discountAmount,
@@ -2689,49 +2705,26 @@ export const QuickInvoicePage: React.FC = () => {
               />
             </div>
 
-            {/* Pricing Mode Toggle: Retail vs Wholesale */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setPricingMode('RETAIL');
-                  setCart((prev) =>
-                    prev.map((item) => {
-                      const matched = catalog.find((c) => c.id === item.variantId);
-                      const newPrice = matched ? matched.retailPrice : item.unitPrice;
-                      return { ...item, unitPrice: newPrice };
-                    })
-                  );
-                }}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                  pricingMode === 'RETAIL'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
-                }`}
-              >
-                Retail
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPricingMode('WHOLESALE');
-                  setCart((prev) =>
-                    prev.map((item) => {
-                      const matched = catalog.find((c) => c.id === item.variantId);
-                      const newPrice = matched ? matched.wholesalePrice : item.unitPrice;
-                      return { ...item, unitPrice: newPrice };
-                    })
-                  );
-                }}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                  pricingMode === 'WHOLESALE'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
-                }`}
-              >
-                Wholesale
-              </button>
-            </div>
+            {/* Brand Filter (Retail POS) */}
+            <select
+              value={selectedBrandFilter}
+              onChange={(e) => setSelectedBrandFilter(e.target.value)}
+              className="h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-slate-700 dark:text-zinc-200 shrink-0"
+              title="Filter by Brand"
+            >
+              <option value="all">All Brands</option>
+              {Array.from(
+                new Map(
+                  catalog
+                    .filter((c) => c.product?.brand)
+                    .map((c) => [c.product.brand!.id, c.product.brand!.name])
+                ).entries()
+              ).map(([bId, bName]) => (
+                <option key={bId} value={String(bId)}>
+                  {bName}
+                </option>
+              ))}
+            </select>
 
             {/* Quick Register Product Button */}
             <Button
@@ -2788,7 +2781,7 @@ export const QuickInvoicePage: React.FC = () => {
                 const targetImg = variantDirectImage || matchedVariantImage || matchedColorImage || productImages[0]?.imageUrl;
                 const resolvedUrl = targetImg ? resolveImageUrl(targetImg) : null;
 
-                const currentPrice = pricingMode === 'WHOLESALE' ? v.wholesalePrice : v.retailPrice;
+                const currentPrice = v.retailPrice;
                 const cartQty = getVariantCartQty(v.id);
 
                 const sizesList = (v.size || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -3403,6 +3396,20 @@ export const QuickInvoicePage: React.FC = () => {
               </span>
             </div>
 
+            {/* Dual-Level Discount Summary: Gross Display & Normal Item Discount */}
+            {totalNormalDiscount > 0 && (
+              <div className="space-y-0.5 pb-1 border-b border-slate-200/60 dark:border-zinc-800/60 text-[11px]">
+                <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400">
+                  <span>Gross Display Total:</span>
+                  <span className="font-mono">Rs. {grossDisplayTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span>Normal Item Discount:</span>
+                  <span className="font-mono">- Rs. {totalNormalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+            )}
+
             {/* Row 3: Bill Discount Controls (Order-level discount) */}
             <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-200/60 dark:border-zinc-800/60">
               <div className="flex items-center gap-1">
@@ -3542,19 +3549,6 @@ export const QuickInvoicePage: React.FC = () => {
                   Refund Due
                 </span>
               </div>
-            </div>
-          )}
-
-          {/* Sales Rep Settlement Card */}
-          {repCommissionData && (
-            <div className="mt-1">
-              <SalesRepCommissionCard
-                repName={repCommissionData.repName}
-                commissionRatePct={repCommissionData.commissionRatePct}
-                initialEarning={repCommissionData.initialEarning}
-                returnDeduction={repCommissionData.returnDeduction}
-                netRepPayable={repCommissionData.netRepPayable}
-              />
             </div>
           )}
 
@@ -4838,17 +4832,6 @@ export const QuickInvoicePage: React.FC = () => {
                   </button>
                 </div>
               </div>
-
-              {/* Sales Rep Commission Breakdown Card (Mobile) */}
-              {repCommissionData && (
-                <SalesRepCommissionCard
-                  repName={repCommissionData.repName}
-                  commissionRatePct={repCommissionData.commissionRatePct}
-                  initialEarning={repCommissionData.initialEarning}
-                  returnDeduction={repCommissionData.returnDeduction}
-                  netRepPayable={repCommissionData.netRepPayable}
-                />
-              )}
             </div>
           </div>
 

@@ -13,6 +13,9 @@ export interface ThermalOrderItem {
   quantity?: number;
   qty?: number;
   price?: number;
+  displayPrice?: number;
+  salePrice?: number;
+  normalDiscount?: number;
   unitPrice?: number;
   wholesalePrice?: number;
   discount?: number;
@@ -67,6 +70,9 @@ export interface ThermalOrder {
   tenderedAmount?: number;
   settledDueAmount?: number;
   refundedCashAmount?: number;
+  grossDisplayTotal?: number;
+  totalNormalDiscount?: number;
+  billDiscount?: number;
   subtotal?: number;
   discount?: number;
   discountAmount?: number;
@@ -726,19 +732,33 @@ export const generate80mmThermalReceiptHtml = (
 
     <div class="dashed-sep"></div>
 
-    <!-- Strict Financial Ledger Breakdown (No redundant Rs. prefix) -->
+    <!-- Strict Financial Ledger Breakdown (Dual-Level Discount Summary) -->
     <div style="width: 100%; font-size: 12.5px; line-height: 1.45; font-weight: 700;">
+      ${Number((order as any).totalNormalDiscount || 0) > 0 ? `
+      <div class="flex-between" style="font-weight: 600;">
+        <span>Gross Total:</span>
+        <span style="text-align: right; white-space: nowrap;">${formatReceiptPrice(Number((order as any).grossDisplayTotal || (grossSubtotal + Number((order as any).totalNormalDiscount || 0))))}</span>
+      </div>
+      <div class="flex-between" style="font-weight: 700;">
+        <span>Normal Discount:</span>
+        <span style="text-align: right; white-space: nowrap;">-${formatReceiptPrice(Number((order as any).totalNormalDiscount || 0))}</span>
+      </div>` : ''}
       <div class="flex-between">
-        <span>Sub Total (Gross):</span>
+        <span>Subtotal:</span>
         <span style="font-weight: 700; text-align: right; white-space: nowrap;">${formatReceiptPrice(grossSubtotal)}</span>
       </div>
       ${totalDiscounts > 0 ? `
       <div class="flex-between" style="font-weight: 700;">
-        <span>Total Discounts:</span>
+        <span>Bill Discount:</span>
         <span style="text-align: right; white-space: nowrap;">-${formatReceiptPrice(totalDiscounts)}</span>
       </div>` : ''}
+      ${(Number((order as any).totalNormalDiscount || 0) + totalDiscounts) > 0 ? `
+      <div class="flex-between" style="font-weight: 800; font-size: 11.5px;">
+        <span>Total Savings:</span>
+        <span style="text-align: right; white-space: nowrap;">${formatReceiptPrice(Number((order as any).totalNormalDiscount || 0) + totalDiscounts)}</span>
+      </div>` : ''}
       <div class="flex-between" style="font-size: 13.5px; font-weight: 900; border-top: 1.5px solid #000000; border-bottom: 1.5px solid #000000; padding: 4px 0; margin: 4px 0;">
-        <span>NET BILL AMOUNT:</span>
+        <span>NET PAYABLE:</span>
         <span style="text-align: right; white-space: nowrap;">${formatReceiptPrice(netBillAmount)}</span>
       </div>
 
