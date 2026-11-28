@@ -183,17 +183,6 @@ export const ReportsPage: React.FC = () => {
   useEffect(() => {
     get<any[]>('/users')
       .then((data) => setStaffUsers(Array.isArray(data) ? data : []))
-      .catch(() => {
-        get<any[]>('/sales-persons')
-          .then((data) => setStaffUsers(Array.isArray(data) ? data : []))
-          .catch(() => {});
-      });
-  }, []);
-
-  // Fetch Expense Categories for category-wise report filtering
-  useEffect(() => {
-    get<any[]>('/expenses/categories')
-      .then((data) => setExpenseCategories(Array.isArray(data) ? data : []))
       .catch(() => {});
   }, []);
 

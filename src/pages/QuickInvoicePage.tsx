@@ -440,11 +440,15 @@ export const QuickInvoicePage: React.FC = () => {
           setPricingMode('RETAIL');
         }
 
-        // Pre-fill Customer with phone fallback and sync historical debt
-        const custIdStr = inv.customerId ? String(inv.customerId) : 'walk-in';
+        // Pre-fill Customer: treat Walk-in / 0000000000 cleanly as 'walk-in'
+        const isWalkInRecord =
+          !inv.customerId ||
+          inv.customer?.phone === '0000000000' ||
+          String(inv.customerName || '').toLowerCase().includes('walk-in');
+        const custIdStr = isWalkInRecord ? 'walk-in' : String(inv.customerId);
         setSelectedCustomerId(custIdStr);
 
-        if (inv.customerId) {
+        if (!isWalkInRecord && inv.customerId) {
           let customerTotalDue = 0;
           let loadedCustomerRecord: PosCustomer | null = null;
           try {
@@ -714,6 +718,11 @@ export const QuickInvoicePage: React.FC = () => {
               }
 
               const isItemReturn = Boolean(i.isReturn || Number(i.quantity) < 0 || Number(i.price) < 0 || Number(i.unitPrice) < 0);
+              const hydratedSalePrice = Math.abs(Number(i.salePrice ?? i.unitPrice ?? 0));
+              const hydratedDisplayPrice = Number(i.displayPrice) > 0 ? Number(i.displayPrice) : hydratedSalePrice;
+              const hydratedNormalDisc = i.normalDiscount !== undefined
+                ? Math.max(0, Number(i.normalDiscount))
+                : Math.max(0, hydratedDisplayPrice - hydratedSalePrice);
 
               return {
                 variantId: i.variantId,
@@ -724,7 +733,9 @@ export const QuickInvoicePage: React.FC = () => {
                 selectedColor: chosenColor,
                 sku: i.variant?.sku || '',
                 imageUrl: i.variant?.product?.images?.[0]?.imageUrl,
-                unitPrice: Math.abs(Number(i.unitPrice)),
+                displayPrice: hydratedDisplayPrice,
+                unitPrice: hydratedSalePrice,
+                normalDiscount: hydratedNormalDisc,
                 quantity: Math.abs(Number(i.quantity)),
                 maxStock: Number((i.variant?.stock || 0) + Math.abs(Number(i.quantity))), // Add back currently allocated units so validation succeeds
                 itemKey: `${i.variantId}_${chosenSize}_${chosenColor}_${idx}`,
@@ -747,7 +758,7 @@ export const QuickInvoicePage: React.FC = () => {
          * 4. For legacy records without stored discount mode: check if explicit `discountRate` exists; otherwise default
          *    to 'FIXED' with exact `invDiscountAmt` so the customer bill matches the original down to the cent.
          */
-        const invDiscountAmt = Number((inv as any).discountAmount ?? inv.discount ?? 0);
+        const invDiscountAmt = Number((inv as any).billDiscount ?? (inv as any).discountAmount ?? inv.discount ?? 0);
         const invSubtotalAmt = Number(inv.subtotal ?? (Number(inv.totalAmount || 0) + invDiscountAmt));
 
         let loadedNotes: any = null;
@@ -2597,7 +2608,7 @@ export const QuickInvoicePage: React.FC = () => {
                   value={selectedCustomerId}
                   onValueChange={setSelectedCustomerId}
                   options={[
-                    { value: 'walk-in', label: 'Walk-in Customer (General)' },
+                    { value: 'walk-in', label: 'Walk-in Customer' },
                     ...customers.map((c) => {
                       const effectiveDue = computeCustomerPreviousDue(c, isEditing, originalInvoice);
                       return {
@@ -2979,7 +2990,7 @@ export const QuickInvoicePage: React.FC = () => {
               value={selectedCustomerId}
               onValueChange={setSelectedCustomerId}
               options={[
-                { value: 'walk-in', label: 'Walk-in Customer (General)' },
+                { value: 'walk-in', label: 'Walk-in Customer' },
                 ...customers.map((c) => {
                   const effectiveDue = computeCustomerPreviousDue(c, isEditing, originalInvoice);
                   return {
@@ -4007,7 +4018,7 @@ export const QuickInvoicePage: React.FC = () => {
                 value={selectedCustomerId}
                 onValueChange={setSelectedCustomerId}
                 options={[
-                  { value: 'walk-in', label: 'Walk-in Customer (General)' },
+                  { value: 'walk-in', label: 'Walk-in Customer' },
                   ...customers.map((c) => {
                     const effectiveDue = computeCustomerPreviousDue(c, isEditing, originalInvoice);
                     return {

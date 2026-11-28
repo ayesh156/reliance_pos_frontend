@@ -956,7 +956,7 @@ export const generateSalesOrderWhatsAppMessage = (order: any): string => {
     text += `*Address / City:* ${custAddr}\n`;
   }
   if (order.user?.name) {
-    text += `*Sales Rep:* ${order.user.name}\n`;
+    text += `*Cashier:* ${order.user.name}\n`;
   }
   text += `-------------------------------------------\n\n`;
   text += `*BOOKED ORDER ITEMS:*\n${itemsList || '- No items recorded -'}\n\n`;

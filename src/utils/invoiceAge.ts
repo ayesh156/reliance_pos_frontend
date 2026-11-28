@@ -64,10 +64,21 @@ export function getInvoiceAgeInfo(
     };
   }
 
-  const nowTime = referenceDate.getTime();
-  // Ensure non-negative difference in case of clock drifts
-  const diffMs = Math.max(0, nowTime - createdTime);
-  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  // Compare calendar dates in Asia/Colombo (+05:30) so yesterday's invoice always shows '1d ago'
+  const COLOMBO_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const createdColombo = new Date(createdTime + COLOMBO_OFFSET_MS);
+  const nowColombo = new Date(referenceDate.getTime() + COLOMBO_OFFSET_MS);
+  const createdDayUtc = Date.UTC(
+    createdColombo.getUTCFullYear(),
+    createdColombo.getUTCMonth(),
+    createdColombo.getUTCDate()
+  );
+  const nowDayUtc = Date.UTC(
+    nowColombo.getUTCFullYear(),
+    nowColombo.getUTCMonth(),
+    nowColombo.getUTCDate()
+  );
+  const days = Math.max(0, Math.round((nowDayUtc - createdDayUtc) / (1000 * 60 * 60 * 24)));
 
   let label: string;
   if (days === 0) {

@@ -57,8 +57,10 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
     : null;
   const liveCustRecord = foundCustFromStore || matchedCustomer || (order as any).matchedCustomer || order.customer;
 
-  const customerName = order.customer?.name || order.customerName || liveCustRecord?.name || 'Walk-in Customer';
-  const customerPhone = order.customer?.phone || order.customerPhone || liveCustRecord?.phone || '';
+  const rawCustName = order.customer?.name || order.customerName || liveCustRecord?.name || 'Walk-in Customer';
+  const customerName = rawCustName.toLowerCase().includes('walk-in') ? 'Walk-in Customer' : rawCustName;
+  const rawCustPhone = order.customer?.phone || order.customerPhone || liveCustRecord?.phone || '';
+  const customerPhone = rawCustPhone === '0000000000' ? '' : rawCustPhone;
   const customerCityOrRoute =
     order.customer?.city ||
     (order as any).customerCity ||
@@ -351,7 +353,7 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
         </div>
         {salesRepName ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', boxSizing: 'border-box', whiteSpace: 'nowrap' }}>
-            <span>Sales Rep:</span>
+            <span>Cashier:</span>
             <span style={{ fontWeight: 800, textAlign: 'right' }}>{salesRepName}</span>
           </div>
         ) : null}
@@ -454,7 +456,9 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
                 ) : null}
                 {it.discount > 0 ? (
                   <span style={{ fontSize: '9.5px', fontWeight: 700 }}>
-                    {` (-${formatReceiptDiscount(it.discount, it.discountType, it.discountInput)})`}
+                    {it.discountType?.toUpperCase() === 'PERCENT' || String(it.discountInput || '').endsWith('%')
+                      ? ` (-${formatReceiptDiscount(it.discount, it.discountType, it.discountInput)} / -${formatReceiptPrice(it.discount)})`
+                      : ` (-${formatReceiptPrice(it.discount)})`}
                   </span>
                 ) : null}
               </span>
@@ -488,7 +492,11 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
         </div>
         {extraBillDiscount > 0 ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-            <span>Bill Discount:</span>
+            <span>
+              {order.discountType?.toUpperCase() === 'PERCENT' && Number(order.discountValue ?? order.discountRate ?? 0) > 0
+                ? `Bill Discount (${Number(order.discountValue ?? order.discountRate)}%):`
+                : 'Bill Discount:'}
+            </span>
             <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>-{formatReceiptPrice(extraBillDiscount)}</span>
           </div>
         ) : null}
@@ -566,11 +574,11 @@ export const ThermalReceipt80mm: React.FC<ThermalReceipt80mmProps> = ({
 
               return (
                 <div key={pIdx} style={{ marginBottom: '3px' }}>
-                  {/* Primary Payment Method & Amount Line */}
+                  {/* Primary Payment Method & Amount Line (No +/- prefix) */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', boxSizing: 'border-box' }}>
-                    <span style={{ fontWeight: 800 }}>Paid ({p.method}):</span>
+                    <span style={{ fontWeight: 800 }}>Paid ({p.method === 'BANK_TRANSFER' ? 'BANK' : p.method}):</span>
                     <span style={{ fontWeight: 900, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      {p.amount > 0 ? `+${formatReceiptPrice(p.amount)}` : formatReceiptPrice(p.amount)}
+                      {formatReceiptPrice(p.amount)}
                     </span>
                   </div>
 

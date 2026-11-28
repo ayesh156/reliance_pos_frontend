@@ -269,8 +269,10 @@ export const generate80mmThermalReceiptHtml = (
     : null;
   const liveCustRecord = foundCustFromStore || matchedCustomer || (order as any).matchedCustomer || order.customer;
 
-  const customerName = order.customer?.name || order.customerName || liveCustRecord?.name || 'Walk-in Customer';
-  const customerPhone = order.customer?.phone || order.customerPhone || liveCustRecord?.phone || '';
+  const rawCustName = order.customer?.name || order.customerName || liveCustRecord?.name || 'Walk-in Customer';
+  const customerName = rawCustName.toLowerCase().includes('walk-in') ? 'Walk-in Customer' : rawCustName;
+  const rawCustPhone = order.customer?.phone || order.customerPhone || liveCustRecord?.phone || '';
+  const customerPhone = rawCustPhone === '0000000000' ? '' : rawCustPhone;
   const customerCityOrRoute =
     order.customer?.city ||
     (order as any).customerCity ||
@@ -501,7 +503,11 @@ export const generate80mmThermalReceiptHtml = (
         <!-- Line 3: Strict Flex Space-Between (Qty @ Rate on left, Total flush right aligned under TOTAL (RS.)) -->
         <div style="display: flex; justify-content: space-between; align-items: baseline; width: 100%; font-size: 12px; font-weight: 700; margin-top: 2px; color: #000000 !important; box-sizing: border-box;">
           <span style="text-align: left;">
-            ${it.qty} @ ${formatReceiptPrice(it.rate)}${it.discount > 0 ? ` <span style="font-size: 10px; font-weight: 700;">(-${formatReceiptDiscount(it.discount, it.discountType, it.discountInput)})</span>` : ''}
+            ${it.qty} @ ${formatReceiptPrice(it.rate)}${it.discount > 0 ? ` <span style="font-size: 10px; font-weight: 700;">(${
+              it.discountType?.toUpperCase() === 'PERCENT' || String(it.discountInput || '').endsWith('%')
+                ? `-${formatReceiptDiscount(it.discount, it.discountType, it.discountInput)} / -${formatReceiptPrice(it.discount)}`
+                : `-${formatReceiptPrice(it.discount)}`
+            })</span>` : ''}
           </span>
           <span style="font-weight: 900; text-align: right; white-space: nowrap;">
             ${it.isReturn ? '-' : ''}${formatReceiptPrice(Math.abs(it.amount))}
@@ -545,8 +551,8 @@ export const generate80mmThermalReceiptHtml = (
       return `
       <div style="margin-bottom: 3px; width: 100%; box-sizing: border-box;">
         <div class="flex-between">
-          <span style="font-weight: 800;">Paid (${p.method}):</span>
-          <span style="font-weight: 900; text-align: right; white-space: nowrap;">${p.amount > 0 ? '+' : ''}${formatReceiptPrice(p.amount)}</span>
+          <span style="font-weight: 800;">Paid (${p.method === 'BANK_TRANSFER' ? 'BANK' : p.method}):</span>
+          <span style="font-weight: 900; text-align: right; white-space: nowrap;">${formatReceiptPrice(p.amount)}</span>
         </div>
         ${detailsHtml}
       </div>`;
@@ -691,7 +697,7 @@ export const generate80mmThermalReceiptHtml = (
       </div>
       ${salesRepName ? `
       <div class="flex-between" style="white-space: nowrap;">
-        <span>Sales Rep:</span>
+        <span>Cashier:</span>
         <span style="font-weight: 800; text-align: right;">${salesRepName}</span>
       </div>` : ''}
       <div class="flex-between" style="white-space: nowrap;">
@@ -749,7 +755,7 @@ export const generate80mmThermalReceiptHtml = (
       </div>
       ${totalDiscounts > 0 ? `
       <div class="flex-between" style="font-weight: 700;">
-        <span>Bill Discount:</span>
+        <span>${order.discountType?.toUpperCase() === 'PERCENT' && Number(order.discountValue ?? order.discountRate ?? 0) > 0 ? `Bill Discount (${Number(order.discountValue ?? order.discountRate)}%):` : 'Bill Discount:'}</span>
         <span style="text-align: right; white-space: nowrap;">-${formatReceiptPrice(totalDiscounts)}</span>
       </div>` : ''}
       ${(Number((order as any).totalNormalDiscount || 0) + totalDiscounts) > 0 ? `

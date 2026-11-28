@@ -1453,7 +1453,7 @@ export const InvoicesPage: React.FC = () => {
                       {creditDue > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
                           <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                            - Rs. {creditDue.toLocaleString()}
+                            Rs. {creditDue.toLocaleString()}
                           </span>
                           <span
                             className={`inline-flex items-center px-1 py-0.2 rounded text-[9.5px] font-semibold tracking-tight ${ageInfo.badgeClassName}`}
@@ -1766,7 +1766,7 @@ export const InvoicesPage: React.FC = () => {
                         {creditDue > 0 ? (
                           <div className="flex flex-col items-end gap-0.5">
                             <span className="font-bold text-rose-600 dark:text-rose-400">
-                              - Rs. {creditDue.toLocaleString()}
+                              Rs. {creditDue.toLocaleString()}
                             </span>
                             <span
                               className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold tracking-tight ${ageInfo.badgeClassName}`}
@@ -1847,7 +1847,7 @@ export const InvoicesPage: React.FC = () => {
                             </DropdownMenuItem>
 
                             <DropdownMenuItem
-                              onClick={() => navigate(`/system/quick-checkout?editInvoiceId=${inv.id}`)}
+                              onClick={() => navigate(`/system/quick-invoice?editInvoiceId=${inv.id}`)}
                               className="gap-2 cursor-pointer text-blue-600 focus:text-blue-700"
                             >
                               <Edit className="size-3.5 text-blue-600" />

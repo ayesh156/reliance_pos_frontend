@@ -140,7 +140,13 @@ export function App() {
                     />
                     <Route
                       path="/system/quick-checkout"
-                      element={<Navigate to="/system/quick-invoice" replace />}
+                      element={
+                        <ProtectedRoute requiredRole={['ADMIN', 'CASHIER']}>
+                          <AdminPage>
+                            <QuickInvoicePage />
+                          </AdminPage>
+                        </ProtectedRoute>
+                      }
                     />
 
                     {/* 2. Invoices */}
