@@ -69,7 +69,7 @@ export interface CustomerHistoryProfile {
   id: number;
   name: string;
   phone: string;
-  type?: 'RETAIL' | 'WHOLESALE';
+  type?: 'RETAIL';
   outstandingBalance?: number;
   creditLimit?: number;
   address?: string | null;
@@ -1261,18 +1261,8 @@ export const CustomerBillHistoryModal: React.FC<CustomerBillHistoryModalProps> =
           <div className="p-2.5 sm:p-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/70 shrink-0 space-y-2">
             <DialogHeader className="space-y-1">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                {/* Customer Name, Type Badge & ID */}
+                {/* Customer Name & ID */}
                 <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                  <Badge
-                    variant="outline"
-                    className={`text-[9px] px-1.5 py-0 font-bold ${
-                      customer?.type === 'WHOLESALE'
-                        ? 'border-blue-500/30 text-blue-600 bg-blue-500/10'
-                        : 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
-                    }`}
-                  >
-                    {customer?.type || 'RETAIL'}
-                  </Badge>
                   <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
                     {customer?.name || 'Customer'}
                   </DialogTitle>
@@ -1797,14 +1787,8 @@ export const CustomerBillHistoryModal: React.FC<CustomerBillHistoryModalProps> =
                             <span>Print</span>
                           </button>
                         )}
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                            inv.source === 'POS_WHOLESALE'
-                              ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300'
-                          }`}
-                        >
-                          {inv.source === 'POS_WHOLESALE' ? 'Wholesale' : 'Retail'}
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          Retail
                         </span>
                         {hasReturns && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 flex items-center gap-0.5">

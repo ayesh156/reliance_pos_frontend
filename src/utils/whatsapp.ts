@@ -109,7 +109,7 @@ const formatWhatsAppReturnDate = (dateInput: string | Date | undefined | null): 
 const formatWhatsAppReturnDateTime = formatWhatsAppReturnDate;
 
 /**
- * 1. Build Customer POS Invoice Receipt (Supports Wholesale/Retail modes, exact timestamps & dynamic Return Adjustments)
+ * 1. Build Customer POS Invoice Receipt (Supports Retail mode, exact timestamps & dynamic Return Adjustments)
  *
  * Dynamic Return Calculations & Formatting:
  * - Detects presence of return events on `order.returns` or structured `order.notes` JSON.
@@ -125,11 +125,6 @@ export const generateCustomerInvoiceWhatsAppMessage = (
   matchedCustomer?: any,
   allCustomers?: any[]
 ): string => {
-  // Case-insensitive check to guarantee wholesale detection across all payloads
-  const isWholesale =
-    order.source === 'POS_WHOLESALE' ||
-    String(order.source || '').toUpperCase().includes('WHOLESALE') ||
-    order.orderType === 'WHOLESALE';
   const invoiceNo = order.id ? `INV${order.id}` : 'NEW';
 
   // Format yyyy-mm-dd with exact current/order time
@@ -393,18 +388,15 @@ export const generateCustomerInvoiceWhatsAppMessage = (
   const prevDueBeforeReturn = prevDue;
   const newOutstandingDue = updatedBalance;
 
-  // Dynamic header based on retail vs wholesale mode
   const titleHeader = isReturnBill
     ? `*RELIANCE CLOTHING - RETURN BILL / CREDIT NOTE*`
-    : isWholesale
-    ? `*RELIANCE CLOTHING - WHOLESALE INVOICE*`
     : `*RELIANCE CLOTHING - INVOICE RECEIPT*`;
 
   let text = `${titleHeader}\n`;
   text += `-------------------------------------------\n`;
   text += `*Invoice No:* #${invoiceNo}\n`;
   text += `*Date:* ${formattedDate} (${formattedTime})\n`;
-  text += `*Billing Type:* ${isReturnBill ? 'RETURN BILL' : (isWholesale ? 'WHOLESALE' : 'RETAIL')}\n`;
+  text += `*Billing Type:* ${isReturnBill ? 'RETURN BILL' : 'RETAIL'}\n`;
   text += `*Customer:* ${custName}\n`;
   if (custPhone) text += `*Contact:* ${custPhone}\n`;
   if (custAddr && custAddr !== '-') text += `*Address / City:* ${custAddr}\n`;
@@ -643,7 +635,7 @@ export const generateCustomerDebtSummaryWhatsAppMessage = (
       const totalFormatted = totalVal.toLocaleString('en-LK', { minimumFractionDigits: 2 });
       const dueVal = Number(inv.dueAmount || inv.due || (totalVal - Number(inv.paidAmount || inv.paid || 0)) || 0);
       const dueFormatted = dueVal.toLocaleString('en-LK', { minimumFractionDigits: 2 });
-      const billingType = inv.source === 'POS_WHOLESALE' ? '[WHOLESALE]' : '[RETAIL]';
+      const billingType = '[RETAIL]';
 
       text += `${i + 1}. *Invoice No:* #${invNo} ${billingType}\n`;
       text += `   *Created:* ${createdDateTimeStr}\n`;
@@ -1088,29 +1080,26 @@ export const generateReturnCreditNoteWhatsAppMessage = (order: any): string => {
  * - Header: *RELIANCE BRANDED MENS CLOTHING — PRODUCT INQUIRY*
  * - Product Name & Style/SKU Code
  * - Selected Variant (Size & Color)
- * - Price (Retail Price or Wholesale Price depending on active link tier)
+ * - Price (Retail Price)
  * - Direct clickable Single Product View URL
  * - Customer inquiry prompt.
  */
 export const buildProductWhatsAppUrl = (
   product: any,
   selectedVariant?: any,
-  priceTier: 'wholesale' | 'retail' | 'w' | 'r' = 'retail',
+  priceTier: 'retail' | 'r' = 'retail',
   productUrl?: string,
   companyPhone: string = '94711350123',
   quantity: number = 1
 ): string => {
   if (!product) return '';
 
-  const isWholesale = priceTier === 'wholesale' || priceTier === 'w';
   const variant = selectedVariant || product.variants?.[0] || {};
   const safeQty = Math.max(1, Number(quantity) || 1);
 
-  const price = isWholesale
-    ? (variant.wholesalePrice || product.wholesalePrice || variant.retailPrice || 0)
-    : (variant.retailPrice || product.retailPrice || 0);
+  const price = variant.retailPrice || product.retailPrice || 0;
 
-  const priceLabel = isWholesale ? 'Wholesale Price' : 'Retail Price';
+  const priceLabel = 'Retail Price';
   const formattedPrice = `Rs. ${Number(price).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`;
   const totalAmount = price * safeQty;
   const formattedTotal = `Rs. ${Number(totalAmount).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`;
@@ -1121,7 +1110,7 @@ export const buildProductWhatsAppUrl = (
 
   let resolvedUrl = productUrl;
   if (!resolvedUrl && typeof window !== 'undefined') {
-    resolvedUrl = `${window.location.origin}/product/${product.id}${isWholesale ? '?tier=w' : '?tier=r'}`;
+    resolvedUrl = `${window.location.origin}/product/${product.id}?tier=r`;
   }
 
   const greetingLine = `Hello Reliance Atelier! I would like to order ${safeQty} ${safeQty === 1 ? 'piece' : 'pieces'} of [${styleNo}] - ${product.name}. Please confirm availability, size fitting, and order details. Thank you!`;
@@ -1150,7 +1139,7 @@ export const buildProductWhatsAppUrl = (
 export const openProductWhatsAppInquiry = (
   product: any,
   selectedVariant?: any,
-  priceTier: 'wholesale' | 'retail' | 'w' | 'r' = 'retail',
+  priceTier: 'retail' | 'r' = 'retail',
   productUrl?: string,
   companyPhone: string = '94711350123',
   quantity: number = 1

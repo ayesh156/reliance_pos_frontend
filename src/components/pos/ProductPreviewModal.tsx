@@ -28,7 +28,7 @@ export interface ProductPreviewModalProps {
  * - Detailed Product Title, Category, SKU, and Barcode display
  * - High-resolution variant photography with graceful fallback handling
  * - Comprehensive Specs: Available Sizes, Colors, and Real-Time Stock Count
- * - Prominent Available Wholesale Price display
+ * - Prominent Available Retail Sale Price display
  * - Streamlined direct numerical quantity input with instant state synchronization and auto-select on touch
  */
 export const ProductPreviewModal: React.FC<ProductPreviewModalProps> = ({
@@ -53,7 +53,7 @@ export const ProductPreviewModal: React.FC<ProductPreviewModalProps> = ({
   const targetImg = variantDirectImage || matchedVariantImage || productImages[0]?.imageUrl;
   const resolvedUrl = targetImg ? resolveImageUrl(targetImg) : null;
 
-  const wholesaleRate = Number(variant.wholesalePrice || variant.unitPrice || 0);
+  const saleRate = Number(variant.retailPrice || variant.unitPrice || 0);
 
   // Directly initialized to currentCartQty or defaults to 1
   const [qtyValue, setQtyValue] = useState<string>(
@@ -194,10 +194,10 @@ export const ProductPreviewModal: React.FC<ProductPreviewModalProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <div className="px-3 py-1.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/40 flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  Wholesale
+                  Sale Price
                 </span>
                 <span className="font-mono text-sm font-extrabold text-blue-700 dark:text-blue-300">
-                  Rs. {wholesaleRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Rs. {saleRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
@@ -250,7 +250,7 @@ export const ProductPreviewModal: React.FC<ProductPreviewModalProps> = ({
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono">
                   {currentCartQty > 0
-                    ? `In cart: ${currentCartQty} pcs (Rs. ${(currentCartQty * wholesaleRate).toLocaleString()})`
+                    ? `In cart: ${currentCartQty} pcs (Rs. ${(currentCartQty * saleRate).toLocaleString()})`
                     : 'Enter quantity for order'}
                 </span>
               </div>
@@ -325,7 +325,7 @@ export const ProductPreviewModal: React.FC<ProductPreviewModalProps> = ({
         {/* Modal Footer */}
         <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-zinc-900/60 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
           <span className="text-[11px] text-slate-500 font-mono font-medium">
-            {currentCartQty > 0 ? `Line Total: Rs. ${(currentCartQty * wholesaleRate).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : ''}
+            {currentCartQty > 0 ? `Line Total: Rs. ${(currentCartQty * saleRate).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : ''}
           </span>
           <Button
             type="button"

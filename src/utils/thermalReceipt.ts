@@ -17,7 +17,6 @@ export interface ThermalOrderItem {
   salePrice?: number;
   normalDiscount?: number;
   unitPrice?: number;
-  wholesalePrice?: number;
   discount?: number;
   discountType?: 'FIXED' | 'PERCENT' | string;
   discountInput?: number | string;
@@ -86,7 +85,7 @@ export interface ThermalOrder {
   customerAddress?: string;
   userName?: string;
   repName?: string;
-  orderType?: 'WHOLESALE' | 'RETAIL' | string;
+  orderType?: 'RETAIL' | string;
   source?: string;
   paymentMethod?: string;
   isReturnBill?: boolean;
@@ -248,12 +247,8 @@ export const generate80mmThermalReceiptHtml = (
   // Date and Time Formatting strictly YYYY-MM-DD hh:mm A
   const dateStr = formatThermalReceiptDateTime(order.createdAt);
 
-  // Billing Type: WHOLESALE or RETAIL
-  const isWholesale =
-    order.source === 'POS_WHOLESALE' ||
-    order.orderType === 'WHOLESALE' ||
-    (order as any).type === 'WHOLESALE';
-  const billingType = isWholesale ? 'WHOLESALE' : 'RETAIL';
+  // Billing Type: RETAIL
+  const billingType = 'RETAIL';
 
   // Sales Rep Name Resolution
   const salesRepName =
@@ -315,7 +310,7 @@ export const generate80mmThermalReceiptHtml = (
   // Payments and Paid Amount Resolution
   const rawPaid = Number(order.paidAmount);
   const tendered = order.tenderedAmount !== undefined ? Number(order.tenderedAmount) : rawPaid;
-  const paymentMethodLabel = (order.paymentMethod || '').toUpperCase() || (isWholesale ? 'WHOLESALE CREDIT' : 'CASH');
+  const paymentMethodLabel = (order.paymentMethod || '').toUpperCase() || 'CASH';
 
   const paidAmount = !isNaN(rawPaid)
     ? (paymentMethodLabel.includes('CREDIT') && rawPaid === 0 ? 0 : rawPaid)
@@ -463,7 +458,7 @@ export const generate80mmThermalReceiptHtml = (
       (isReturnBill && it.isReturn !== false)
     );
 
-    const rate = Number(it.wholesalePrice || it.unitPrice || (it.price ? (Number(it.price) + discount) / Math.abs(qty || 1) : 0));
+    const rate = Number(it.salePrice || it.unitPrice || (it.price ? (Number(it.price) + discount) / Math.abs(qty || 1) : 0));
     const rawLineAmount = it.totalPrice !== undefined ? Number(it.totalPrice) : (it.price !== undefined ? Number(it.price) : (rate * Math.abs(qty)) - discount);
     const amount = isReturnItem ? -Math.abs(rawLineAmount) : Math.abs(rawLineAmount);
 
@@ -1074,7 +1069,7 @@ export const generateCustomerPaymentStatement80mmHtml = (
   const customerName = customer.name || 'Valued Customer';
   const customerPhone = customer.phone || '';
   const customerAddress = customer.address || customer.city || '';
-  const customerType = customer.type || 'WHOLESALE';
+  const customerType = customer.type || 'RETAIL';
 
   let totalInvoicedSum = 0;
   let totalPaidSum = 0;

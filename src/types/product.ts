@@ -19,7 +19,6 @@ export interface VariantItem {
   costPrice?: number;
   displayPrice?: number;
   retailPrice: number;
-  wholesalePrice?: number;
   comparePrice?: number;
   stock: number;
   imageUrl?: string;

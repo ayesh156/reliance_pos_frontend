@@ -72,15 +72,6 @@ import { CustomerDueSettlementModal } from '../components/customers/CustomerDueS
 import { CustomerBillHistoryModal } from '../components/customers/CustomerBillHistoryModal';
 
 /**
- * Filter options for customer account types
- */
-const ACCOUNT_TYPE_OPTIONS: SearchableSelectOption[] = [
-  { value: 'ALL', label: 'All Accounts' },
-  { value: 'RETAIL', label: 'Retail' },
-  { value: 'WHOLESALE', label: 'Wholesale' },
-];
-
-/**
  * Filter options for customer balance & debt status
  */
 const BALANCE_STATUS_OPTIONS: SearchableSelectOption[] = [
@@ -103,7 +94,7 @@ interface CustomerItem {
   name: string;
   phone: string;
   email?: string | null;
-  type: 'RETAIL' | 'WHOLESALE';
+  type: 'RETAIL';
   outstandingBalance: number;
   creditLimit: number;
   address?: string | null;
@@ -122,10 +113,6 @@ export const CustomersPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
-  const [selectedType, setSelectedType] = useState<'ALL' | 'RETAIL' | 'WHOLESALE'>(() => {
-    const t = searchParams.get('type');
-    return (t === 'RETAIL' || t === 'WHOLESALE') ? t : 'ALL';
-  });
   // Secondary filter for tracking active debtors vs debt-free accounts
   const [debtFilter, setDebtFilter] = useState<'ALL' | 'HAS_DEBT' | 'CLEAR'>(() => {
     const d = searchParams.get('debt');
@@ -141,7 +128,7 @@ export const CustomersPage: React.FC = () => {
   // Sync active Customers filters to URL query parameters for browser refresh persistence
   useUrlFilterSync({
     search: searchQuery.trim() || undefined,
-    type: selectedType !== 'ALL' ? selectedType : undefined,
+    type: 'RETAIL',
     debt: debtFilter !== 'ALL' ? debtFilter : undefined,
     sort: sortBy !== 'NEWEST' ? sortBy : undefined,
   });
@@ -151,17 +138,15 @@ export const CustomersPage: React.FC = () => {
    */
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (selectedType !== 'ALL') count++;
     if (debtFilter !== 'ALL') count++;
     if (sortBy !== 'NEWEST') count++;
     return count;
-  }, [selectedType, debtFilter, sortBy]);
+  }, [debtFilter, sortBy]);
 
   /**
    * Reset all secondary filters and search query back to default view
    */
   const handleClearAllFilters = () => {
-    setSelectedType('ALL');
     setDebtFilter('ALL');
     setSortBy('NEWEST');
     setSearchQuery('');
@@ -175,7 +160,7 @@ export const CustomersPage: React.FC = () => {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [type, setType] = useState<'RETAIL' | 'WHOLESALE'>('RETAIL');
+  const [type, setType] = useState<'RETAIL'>('RETAIL');
   const [nic, setNic] = useState('');
   const [creditLimit, setCreditLimit] = useState<number | ''>('');
   const [outstandingBalance, setOutstandingBalance] = useState<number | ''>('');
@@ -319,15 +304,13 @@ export const CustomersPage: React.FC = () => {
 
   /**
    * Reset or populate customer creation/edit modal state.
-   * Automatically defaults and locks type to 'WHOLESALE' for Sales Representatives (REP).
    */
   const openModal = (cust?: CustomerItem) => {
     if (cust) {
       setEditingCustomer(cust);
       setName(cust.name);
       setPhone(cust.phone);
-      // For REP, enforce WHOLESALE partner type silently; non-REP respects existing customer type
-      setType(isRep ? 'WHOLESALE' : cust.type);
+      setType('RETAIL');
       setNic(cust.nic || '');
       setCreditLimit(cust.creditLimit || '');
       setOutstandingBalance(cust.outstandingBalance !== undefined ? cust.outstandingBalance : '');
@@ -337,8 +320,7 @@ export const CustomersPage: React.FC = () => {
       setEditingCustomer(null);
       setName('');
       setPhone('');
-      // Sales Representatives default strictly to wholesale partners
-      setType(isRep ? 'WHOLESALE' : 'RETAIL');
+      setType('RETAIL');
       setNic('');
       setCreditLimit('');
       setOutstandingBalance('');
@@ -350,7 +332,6 @@ export const CustomersPage: React.FC = () => {
 
   /**
    * Handle create or update customer form submission with Sri Lankan format assertions.
-   * Silently enforces type: 'WHOLESALE' in payload when user has REP role.
    */
   const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -376,8 +357,7 @@ export const CustomersPage: React.FC = () => {
       const payload = {
         name: name.trim(),
         phone: phone.trim(),
-        // Silently default and enforce type: 'WHOLESALE' for Sales Representatives
-        type: isRep ? 'WHOLESALE' : type,
+        type: 'RETAIL' as const,
         nic: nic.trim() || undefined,
         creditLimit: creditLimit ? Number(creditLimit) : 0,
         outstandingBalance: outstandingBalance !== '' ? Number(outstandingBalance) : 0,
@@ -421,12 +401,11 @@ export const CustomersPage: React.FC = () => {
   };
 
   /**
-   * Filter and sort customer records across keyword search, account type, and debt balance
+   * Filter and sort customer records across keyword search and debt balance
    */
   const filteredCustomers = useMemo(() => {
     return customers
       .filter(c => {
-        const matchesType = selectedType === 'ALL' || c.type === selectedType;
         const matchesDebt =
           debtFilter === 'ALL' ||
           (debtFilter === 'HAS_DEBT' && Number(c.outstandingBalance || 0) > 0) ||
@@ -439,14 +418,14 @@ export const CustomersPage: React.FC = () => {
           c.phone.includes(query) ||
           (c.nic && c.nic.toLowerCase().includes(query));
 
-        return matchesType && matchesDebt && matchesQuery;
+        return matchesDebt && matchesQuery;
       })
       .sort((a, b) => {
         if (sortBy === 'DEBT_DESC') return (b.outstandingBalance || 0) - (a.outstandingBalance || 0);
         if (sortBy === 'NAME_ASC') return a.name.localeCompare(b.name);
         return b.id - a.id; // Default NEWEST
       });
-  }, [customers, searchQuery, selectedType, debtFilter, sortBy]);
+  }, [customers, searchQuery, debtFilter, sortBy]);
 
   // Standardized Table Pagination State (12 items per page)
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -460,7 +439,7 @@ export const CustomersPage: React.FC = () => {
   // UX Integrity: Reset pagination to page 1 whenever any filter or search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedType, debtFilter, sortBy]);
+  }, [searchQuery, debtFilter, sortBy]);
 
   const totalOutstanding = useMemo(() => {
     return customers.reduce((acc, curr) => acc + (curr.outstandingBalance || 0), 0);
@@ -475,7 +454,7 @@ export const CustomersPage: React.FC = () => {
             Customer Directory
           </h1>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-            Manage retail shoppers, credit accounts, and wholesale client balances.
+            Manage retail shoppers and credit account balances.
           </p>
         </div>
         <Button onClick={() => openModal()} className="gap-2 h-9">
@@ -586,23 +565,7 @@ export const CustomersPage: React.FC = () => {
         {/* Collapsible Expansion Tray: Fluid 3-column filter row on ~534px tablets */}
         {mobileFiltersOpen && (
           <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/80 space-y-2.5 animate-in fade-in-0 slide-in-from-top-2 duration-150">
-            <div className="grid grid-cols-1 xs:grid-cols-3 gap-2 sm:gap-2.5 w-full">
-              {/* Account Type Filter */}
-              <div className="min-w-0">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Account Type
-                </label>
-                <SearchableSelect
-                  options={ACCOUNT_TYPE_OPTIONS}
-                  value={selectedType}
-                  onValueChange={(val) => setSelectedType(val as any)}
-                  placeholder="All Accounts"
-                  searchPlaceholder="Search account type..."
-                  dark={dark}
-                  className="h-9 text-xs"
-                />
-              </div>
-
+            <div className="grid grid-cols-1 xs:grid-cols-2 gap-2 sm:gap-2.5 w-full">
               {/* Balance Status Filter */}
               <div className="min-w-0">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
@@ -676,18 +639,6 @@ export const CustomersPage: React.FC = () => {
               <X className="size-4" />
             </button>
           )}
-        </div>
-
-        {/* Account Type Selector */}
-        <div className="w-40 xl:w-44 shrink-0 min-w-0">
-          <SearchableSelect
-            options={ACCOUNT_TYPE_OPTIONS}
-            value={selectedType}
-            onValueChange={(val) => setSelectedType(val as any)}
-            placeholder="All Accounts"
-            searchPlaceholder="Filter account type..."
-            dark={dark}
-          />
         </div>
 
         {/* Balance Status Selector */}
@@ -771,16 +722,6 @@ export const CustomersPage: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] font-semibold shrink-0 ${
-                          cust.type === 'WHOLESALE'
-                            ? 'border-blue-500/30 text-blue-600 bg-blue-500/10'
-                            : 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
-                        }`}
-                      >
-                        {cust.type}
-                      </Badge>
                     </div>
 
                     {/* Middle Row: Credit Limit & Outstanding Balance pill */}
@@ -923,7 +864,6 @@ export const CustomersPage: React.FC = () => {
               <TableRow>
                 <TableHead>Customer</TableHead>
                 <TableHead>Phone / Contact</TableHead>
-                <TableHead>Type</TableHead>
                 <TableHead>Credit Limit</TableHead>
                 <TableHead>Outstanding</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -968,18 +908,6 @@ export const CustomersPage: React.FC = () => {
                           {[cust.address, cust.city].filter(Boolean).join(', ')}
                         </div>
                       )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] font-semibold ${
-                          cust.type === 'WHOLESALE'
-                            ? 'border-blue-500/30 text-blue-600 bg-blue-500/10'
-                            : 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
-                        }`}
-                      >
-                        {cust.type}
-                      </Badge>
                     </TableCell>
                     <TableCell className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
                       Rs. {Number(cust.creditLimit || 0).toLocaleString()}
@@ -1230,28 +1158,6 @@ export const CustomersPage: React.FC = () => {
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
                       placeholder="0771234567"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold">Account Type</label>
-                    <SearchableSelect
-                      value={type}
-                      onValueChange={(val) => setType(val as 'RETAIL' | 'WHOLESALE')}
-                      options={[
-                        {
-                          value: 'RETAIL',
-                          label: 'Retail Shopper',
-                          icon: <UserCheck className="size-3.5 text-emerald-500" />,
-                        },
-                        {
-                          value: 'WHOLESALE',
-                          label: 'Wholesale (Shop Partner)',
-                          icon: <Building className="size-3.5 text-blue-500" />,
-                        },
-                      ]}
-                      placeholder="Select Account Type"
-                      searchPlaceholder="Search account type..."
-                      dark={dark}
                     />
                   </div>
                 </div>

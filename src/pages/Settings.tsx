@@ -1010,7 +1010,7 @@ export const Settings: React.FC = () => {
                     disabled={!isAdmin}
                     value={formData.RECEIPT_HEADER}
                     onChange={e => setFormData(prev => ({ ...prev, RECEIPT_HEADER: e.target.value }))}
-                    placeholder="e.g. Welcome to Reliance Retail & Wholesale"
+                    placeholder="e.g. Welcome to Reliance Retail POS"
                   />
                 </div>
 
@@ -1088,7 +1088,7 @@ export const Settings: React.FC = () => {
                     disabled={!isAdmin}
                     value={formData.STORE_TAGLINE}
                     onChange={e => setFormData(prev => ({ ...prev, STORE_TAGLINE: e.target.value }))}
-                    placeholder="e.g. Quality Garments & Fabrics Wholesale"
+                    placeholder="e.g. Branded Mens Clothing & Retail Store"
                   />
                 </div>
 

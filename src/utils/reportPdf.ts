@@ -2160,7 +2160,7 @@ export async function generateStatementPdf(
           dStr = String(rawDate);
         }
       }
-      const bType = inv.source === 'POS_WHOLESALE' ? 'WHOLESALE' : 'RETAIL';
+      const bType = 'RETAIL';
       const bTotal = Number(inv.totalAmount || 0);
       const bPaid = Number(inv.paidAmount || 0);
       const bDue = Number(inv.dueAmount !== undefined ? inv.dueAmount : Math.max(0, bTotal - bPaid));

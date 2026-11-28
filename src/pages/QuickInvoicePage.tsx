@@ -81,7 +81,6 @@ interface CatalogVariant {
   barcode: string | null;
   displayPrice?: number;
   retailPrice: number;
-  wholesalePrice?: number;
   stock: number;
   product: {
     id: number;
@@ -143,7 +142,7 @@ export interface ChequeEntry {
 
 /**
  * Quick Invoice POS Terminal Page
- * Provides dual retail/wholesale invoicing with instant catalog search, barcode scanning,
+ * Provides retail counter invoicing with instant catalog search, barcode scanning,
  * customer credit ledger settlement, dynamic discounts, and device-adaptive checkout.
  * On mobile/tablet (<1024px), features an expanded 97vh bottom-sheet drawer with 46vh
  * cart line-item capacity, compact p-2 financial breakdown, and ultra-sleek h-7 payment pills.
@@ -167,7 +166,6 @@ export const QuickInvoicePage: React.FC = () => {
   // Standalone Retail POS Mode: strictly locked to RETAIL
   const isRepUser = false;
   const pricingMode: 'RETAIL' = 'RETAIL';
-  const setPricingMode = (_mode: 'RETAIL' | 'WHOLESALE') => {};
   const [selectedBrandFilter, setSelectedBrandFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -432,13 +430,6 @@ export const QuickInvoicePage: React.FC = () => {
         }
         setIsEditing(true);
         setOriginalInvoice(inv);
-
-        // Pre-fill Pricing Mode based on order source (Wholesale vs Retail), strictly locked to Wholesale for REP
-        if (isRepUser || inv.source === 'POS_WHOLESALE' || inv.orderType === 'WHOLESALE') {
-          setPricingMode('WHOLESALE');
-        } else {
-          setPricingMode('RETAIL');
-        }
 
         // Pre-fill Customer: treat Walk-in / 0000000000 cleanly as 'walk-in'
         const isWalkInRecord =
@@ -834,9 +825,7 @@ export const QuickInvoicePage: React.FC = () => {
 
   /**
    * Convert Presales Order to Quick Invoice Flow:
-   * Automatically sets mode to WHOLESALE, maps order line items (preserving net rate/discounts),
-   * Convert Presales Order to Quick Invoice Flow:
-   * Sets mode to WHOLESALE, hydrates customer, and fully preserves item-wise discounts
+   * Hydrates customer and fully preserves item-wise discounts
    * (amount, input, discountType) and order-level discount for 100% financial fidelity.
    */
   useEffect(() => {
@@ -854,10 +843,7 @@ export const QuickInvoicePage: React.FC = () => {
         }
         if (!order) return;
 
-        // 1. Set Wholesale mode
-        setPricingMode('WHOLESALE');
-
-        // 2. Hydrate Customer: Preserve customer if present in order
+        // 1. Hydrate Customer: Preserve customer if present in order
         if (order.customerId) {
           const custIdStr = String(order.customerId);
           setSelectedCustomerId(custIdStr);
@@ -1026,7 +1012,7 @@ export const QuickInvoicePage: React.FC = () => {
         setDiscountRawInput(rawInputStr);
 
         toast.info(
-          `Loaded Presales Order #${order.orderNumber || order.id} into Wholesale Invoice. All discounts & line items preserved.`
+          `Loaded Presales Order #${order.orderNumber || order.id} into Retail Invoice. All discounts & line items preserved.`
         );
       } catch (err: any) {
         console.error('Failed to convert order to invoice:', err);
@@ -2412,8 +2398,7 @@ export const QuickInvoicePage: React.FC = () => {
               displayPrice: snap?.displayPrice || ri.displayPrice || snap?.unitPrice || ri.unitPrice || 0,
               salePrice: snap?.unitPrice || ri.salePrice || ri.unitPrice || 0,
               normalDiscount: snap?.normalDiscount ?? ri.normalDiscount ?? 0,
-              unitPrice: snap?.unitPrice || ri.unitPrice || ri.wholesalePrice || (ri.quantity ? ((ri.price || 0) + (ri.discount || 0)) / ri.quantity : 0),
-              wholesalePrice: snap?.unitPrice || ri.wholesalePrice || ri.unitPrice,
+              unitPrice: snap?.unitPrice || ri.unitPrice || (ri.quantity ? ((ri.price || 0) + (ri.discount || 0)) / ri.quantity : 0),
               discount: snap?.discount !== undefined ? snap?.discount : (ri.discount || 0),
               discountType: snap?.discountType || ri.discountType,
               discountInput: snap?.discountInput,
@@ -2592,13 +2577,8 @@ export const QuickInvoicePage: React.FC = () => {
     <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-3 h-[calc(100vh-64px)] max-h-[calc(100vh-64px)] -mx-2 -my-3 sm:-mx-4 sm:-my-4 lg:-mx-8 lg:-my-8 p-2 sm:p-2.5 lg:p-3 overflow-hidden pb-16 lg:pb-0">
       {/* Left Column: Catalog Browser & Quick Scanner */}
       <div className="flex-1 flex flex-col gap-2 min-w-0 bg-white dark:bg-zinc-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden">
-        {/* Top Controls: Conditional Header Architecture */}
+        {/* Top Controls: Retail POS Header */}
         {isRepUser ? (
-          /* =========================================================================
-           * 1. Top Header & Customer Selection Overhaul for REP (534px Tablet Viewport):
-           * Completely hides "Scan Barcode" input and "Wholesale (Locked)" toggle.
-           * Features a highly prominent Customer Selection component with inline Due Balance.
-           * ========================================================================= */
           <div className="flex flex-col gap-2 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950/70 border border-slate-200/80 dark:border-zinc-800/80 shadow-2xs">
             {/* Prominent Customer Selection Row: Exact matching input and button heights */}
             <div className="flex items-stretch gap-2">

@@ -70,12 +70,9 @@ export const generatePrintableInvoiceHtml = (
       : Number(order.paidAmount || 0);
 
     // 1. Resolve active payment method label (CASH, CHEQUE, CARD, CREDIT)
-    // Detect wholesale transactions cleanly
-    const isWholesale = order.source === 'POS_WHOLESALE' || order.orderType === 'WHOLESALE';
-
     const paymentMethodLabel = order.paymentMethod 
       ? order.paymentMethod.toUpperCase() 
-      : (isWholesale ? 'WHOLESALE CREDIT' : 'CASH');
+      : 'CASH';
 
     const isReturnBill = Boolean(order.isReturnBill === true || Number(order.totalAmount) < 0);
     const creditApplied = Math.abs(Number(order.totalAmount || 0)) - (Number(order.refundedCashAmount) || 0);
@@ -83,7 +80,7 @@ export const generatePrintableInvoiceHtml = (
     const returnCreditApplied = creditApplied;
     const refundedCashAmount = Number(order.refundedCashAmount || 0);
 
-    const invoiceHeading = isReturnBill ? 'RETURN INVOICE' : (isWholesale ? 'WHOLESALE INVOICE' : 'INVOICE');
+    const invoiceHeading = isReturnBill ? 'RETURN INVOICE' : 'INVOICE';
 
     const formatPaymentDateTime = (dateVal: any): string => {
       if (!dateVal) return '-';
@@ -731,9 +728,9 @@ export const generatePrintableInvoiceHtml = (
               </div>
             </div>
             
-            <!-- Header Invoice Details with Dynamic Wholesale Mode Flag -->
+            <!-- Header Invoice Details -->
             <div class="invoice-title-area">
-              <div class="invoice-title invoice-header-title" style="${isWholesale ? 'font-size: 22px; font-weight: 800;' : ''}">
+              <div class="invoice-title invoice-header-title">
                 ${invoiceHeading}
               </div>
               <table class="meta-table">
@@ -745,12 +742,6 @@ export const generatePrintableInvoiceHtml = (
                   <td>Date:</td>
                   <td>${dateStr}</td>
                 </tr>
-                ${isWholesale ? `
-                <tr>
-                  <td>Billing Type:</td>
-                  <td style="font-weight: bold; text-transform: uppercase;">Wholesale</td>
-                </tr>
-                ` : ''}
               </table>
             </div>
           </div>

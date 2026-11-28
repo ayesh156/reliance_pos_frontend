@@ -172,10 +172,10 @@ export interface DailySales {
 // ==========================================
 // CUSTOMER TYPES
 // ==========================================
-export type CustomerType = 'Regular' | 'VIP' | 'Wholesale' | 'Walk-in' | 'Corporate' | 'Online' | 'Referral' | 'Other';
+export type CustomerType = 'Regular' | 'VIP' | 'Walk-in' | 'Corporate' | 'Online' | 'Referral' | 'Other';
 
 export const CUSTOMER_TYPES: CustomerType[] = [
-  'Regular', 'VIP', 'Wholesale', 'Walk-in', 'Corporate', 'Online', 'Referral', 'Other',
+  'Regular', 'VIP', 'Walk-in', 'Corporate', 'Online', 'Referral', 'Other',
 ];
 
 export interface Customer {
@@ -450,7 +450,7 @@ export const mockCustomers: Customer[] = [
   { id: 'c-6', name: 'Tharushi Herath', phone: '072-7778888', email: 'tharushi.h@outlook.com', address: 'No. 15, Park Road, Colombo 05', city: 'Colombo', customerType: 'VIP', totalPurchases: 12, totalSpent: 98000, outstandingBalance: 0, loyaltyPoints: 980, status: 'active', image: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=500&q=80', joinedDate: '2025-03-22', lastPurchaseDate: '2026-03-01', notes: 'Fashion-forward customer. Buys seasonal collections.' },
   { id: 'c-7', name: 'Mahesh Rathnayake', phone: '075-4445555', email: 'mahesh.r@gmail.com', address: 'No. 34, Station Road, Panadura', city: 'Panadura', customerType: 'Regular', totalPurchases: 3, totalSpent: 12500, outstandingBalance: 1780, loyaltyPoints: 125, status: 'active', joinedDate: '2025-11-08', lastPurchaseDate: '2026-03-01', notes: 'Remaining Rs. 1,780 to be paid next week.' },
   { id: 'c-8', name: 'Nadeeka Perera', phone: '077-8889999', email: 'nadeeka.p@gmail.com', address: 'No. 56, Main Street, Moratuwa', city: 'Moratuwa', customerType: 'Regular', totalPurchases: 6, totalSpent: 55000, outstandingBalance: 0, loyaltyPoints: 550, status: 'active', joinedDate: '2025-07-15', lastPurchaseDate: '2026-02-28' },
-  { id: 'c-9', name: 'Roshan De Silva', phone: '071-6667777', email: 'roshan.ds@gmail.com', address: 'No. 78, Galle Face Terrace, Colombo 03', city: 'Colombo', customerType: 'Wholesale', totalPurchases: 10, totalSpent: 185000, outstandingBalance: 8340, loyaltyPoints: 1850, status: 'active', nic: '199012345678', joinedDate: '2025-01-20', lastPurchaseDate: '2026-02-26', notes: 'Bulk buyer — 3+ items per visit. Regular customer.' },
+  { id: 'c-9', name: 'Roshan De Silva', phone: '071-6667777', email: 'roshan.ds@gmail.com', address: 'No. 78, Galle Face Terrace, Colombo 03', city: 'Colombo', customerType: 'VIP', totalPurchases: 10, totalSpent: 185000, outstandingBalance: 8340, loyaltyPoints: 1850, status: 'active', nic: '199012345678', joinedDate: '2025-01-20', lastPurchaseDate: '2026-02-26', notes: 'Bulk buyer — 3+ items per visit. Regular customer.' },
   { id: 'c-10', name: 'Chamari Fernando', phone: '076-2223333', email: 'chamari.f@gmail.com', address: 'No. 22, Lake Drive, Kandy', city: 'Kandy', customerType: 'Regular', totalPurchases: 2, totalSpent: 41960, outstandingBalance: 39970, loyaltyPoints: 420, status: 'active', joinedDate: '2025-10-05', lastPurchaseDate: '2026-02-20', reminderCount: 3, notes: 'OVERDUE — 2 sarees for family wedding. Promised payment after wedding.', reminders: [
     { id: 'cr-4', customerId: 'c-10', type: 'payment', channel: 'whatsapp', sentAt: '2026-02-25T11:00:00', message: 'Dear Chamari, reminder: Rs. 39,970 outstanding. Please settle. — Reliance', customerPhone: '076-2223333', customerName: 'Chamari Fernando' },
     { id: 'cr-5', customerId: 'c-10', type: 'payment', channel: 'whatsapp', sentAt: '2026-03-01T09:30:00', message: 'Dear Chamari, Rs. 39,970 still pending. Please arrange payment. — Reliance', customerPhone: '076-2223333', customerName: 'Chamari Fernando' },

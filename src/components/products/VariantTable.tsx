@@ -78,7 +78,6 @@ export const VariantTable: React.FC<VariantTableProps> = ({
       barcode: '',
       costPrice: 0,
       retailPrice: 0,
-      wholesalePrice: 0,
       comparePrice: 0,
       stock: 0,
       imageUrl: '',
@@ -164,7 +163,7 @@ export const VariantTable: React.FC<VariantTableProps> = ({
       <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-zinc-800">
         <div>
           <h4 className="text-xs font-bold text-slate-900 dark:text-white">Variant &amp; Multi-Price Matrix</h4>
-          <p className="text-[10px] text-slate-500 dark:text-zinc-400">Configure Barcodes, Retail (POS) and Wholesale pricing</p>
+          <p className="text-[10px] text-slate-500 dark:text-zinc-400">Configure Barcodes, Cost Price, Display Price, and Sale Price</p>
         </div>
         {/* Opens VariantModal to input new variant details cleanly */}
         <Button 
@@ -360,13 +359,11 @@ export const VariantTable: React.FC<VariantTableProps> = ({
                 <div className="flex items-center justify-between pt-1 text-[11px]">
                   <span className="text-slate-500 dark:text-zinc-400 font-mono">
                     Cost: <strong className={
-                      (Number(v.wholesalePrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.wholesalePrice || 0)) ||
                       (Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0))
                         ? "text-amber-600 dark:text-amber-400 font-bold"
                         : "text-slate-700 dark:text-zinc-300"
                     }>
-                      {((Number(v.wholesalePrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.wholesalePrice || 0)) ||
-                        (Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0))) && '⚠️ '}
+                      {(Number(v.retailPrice || 0) > 0 && Number(v.costPrice || 0) > Number(v.retailPrice || 0)) && '⚠️ '}
                       Rs. {Number(v.costPrice || 0).toLocaleString()}
                     </strong>
                   </span>

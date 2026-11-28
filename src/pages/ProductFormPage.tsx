@@ -179,7 +179,6 @@ export const ProductFormPage: React.FC = () => {
                   costPrice: Number(v.costPrice) || 0,
                   displayPrice: Number(v.displayPrice) > 0 ? Number(v.displayPrice) : (Number(v.comparePrice) > 0 ? Number(v.comparePrice) : Number(v.retailPrice) || 0),
                   retailPrice: Number(v.retailPrice) || 0,
-                  wholesalePrice: Number(v.wholesalePrice ?? v.retailPrice) || 0,
                   comparePrice: v.comparePrice ? Number(v.comparePrice) : undefined,
                   stock: Number(v.stock) || 0,
                   imageUrl: variantImgs[0] || undefined,
@@ -203,7 +202,6 @@ export const ProductFormPage: React.FC = () => {
               costPrice: 0,
               displayPrice: 0,
               retailPrice: 0,
-              wholesalePrice: 0,
               stock: 0,
               imageUrl: undefined,
               imageUrls: [],
@@ -399,7 +397,6 @@ export const ProductFormPage: React.FC = () => {
         return {
           ...v,
           displayPrice: dispPrice,
-          wholesalePrice: salePrice,
           stock: v.stock !== undefined && v.stock !== null && String(v.stock).trim() !== ''
             ? Math.max(0, parseInt(String(v.stock), 10) || 0)
             : 0,
@@ -727,7 +724,7 @@ export const ProductFormPage: React.FC = () => {
               {isEdit ? `Edit: ${name || 'Product'}` : 'Add New Garment Item'}
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Configure barcode SKUs, wholesale/retail prices, tags, and variants
+              Configure barcode SKUs, 3-tier retail prices, tags, and variants
             </p>
           </div>
         </div>
@@ -1259,7 +1256,7 @@ export const ProductFormPage: React.FC = () => {
                   Cost Price Exceeds Selling Price Alert
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500 dark:text-zinc-400">
-                  Potential typo detected. The entered unit cost price is higher than wholesale/retail prices.
+                  Potential typo detected. The entered unit cost price is higher than the retail sale price.
                 </DialogDescription>
               </div>
             </div>

@@ -1311,16 +1311,10 @@ export const InvoicesPage: React.FC = () => {
                       #INV{inv.id}
                     </span>
 
-                    {/* WS / RET Badge */}
-                    {inv.source === 'POS_WHOLESALE' ? (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                        WS
-                      </span>
-                    ) : (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
-                        RET
-                      </span>
-                    )}
+                    {/* RET Badge */}
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      RET
+                    </span>
 
                     {/* REP / Creator Role Badge */}
                     {inv.user?.role && (
@@ -1673,15 +1667,9 @@ export const InvoicesPage: React.FC = () => {
                       >
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span>INV{inv.id}</span>
-                          {inv.source === 'POS_WHOLESALE' ? (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                              WS
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
-                              RET
-                            </span>
-                          )}
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            RET
+                          </span>
                           {/* Creator Role Badge inline next to Invoice Type */}
                           {inv.user?.role && (
                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase border ${getRoleBadgeStyle(inv.user.role)}`}>

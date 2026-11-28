@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Award, Plus, Search, Pencil, Trash2, Loader2, Package } from 'lucide-react';
+import { Award, Plus, Search, Pencil, Trash2, Loader2, Package, X } from 'lucide-react';
 import { get, post, put, del } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
@@ -166,8 +166,18 @@ export const BrandsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search brands by name or description..."
-            className="pl-9 h-9 text-sm rounded-xl"
+            className="pl-9 pr-9 h-9 text-sm rounded-xl"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+              title="Clear search"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </div>
         <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400 px-2 shrink-0">
           {filteredBrands.length} Brand{filteredBrands.length === 1 ? '' : 's'}
@@ -329,14 +339,41 @@ export const BrandsPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                   Brand Name <span className="text-rose-500">*</span>
                 </label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Reliance Signature, Fabindia, Allen Solly"
-                  className="h-9 text-sm"
-                  autoFocus
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g., Reliance Signature, Fabindia, Allen Solly"
+                    className="h-9 text-sm pr-9"
+                    autoFocus
+                    required
+                  />
+                  {name && (
+                    <button
+                      type="button"
+                      onClick={() => setName('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                      title="Clear brand name"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
+                </div>
+                {name.trim() && (() => {
+                  const q = name.trim().toLowerCase();
+                  const matches = brands.filter(
+                    (b) => b.id !== editingBrand?.id && b.name.toLowerCase().includes(q)
+                  );
+                  if (matches.length === 0) return null;
+                  const exactMatch = matches.some((b) => b.name.toLowerCase() === q);
+                  return (
+                    <p className={`mt-1 text-[11px] ${exactMatch ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-zinc-400'}`}>
+                      {exactMatch
+                        ? `Brand "${name.trim()}" already exists.`
+                        : `Similar existing brand${matches.length > 1 ? 's' : ''}: ${matches.slice(0, 3).map((b) => b.name).join(', ')}`}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div>

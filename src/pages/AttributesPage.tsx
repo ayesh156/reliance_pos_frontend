@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -22,7 +22,7 @@ import {
 } from '../components/ui/dialog';
 import { get, post, put, del } from '../lib/api';
 import { toast } from 'react-toastify';
-import { FolderOpen, Ruler, Palette, Plus, Trash2, Pencil, Loader2 } from 'lucide-react';
+import { FolderOpen, Ruler, Palette, Plus, Trash2, Pencil, Loader2, X } from 'lucide-react';
 
 export const AttributesPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('categories');
@@ -38,6 +38,32 @@ export const AttributesPage: React.FC = () => {
   const [colorName, setColorName] = useState('');
   const [colorHex, setColorHex] = useState('#000000');
   const [tempColorName, setTempColorName] = useState('');
+
+  const filteredCategories = useMemo(() => {
+    const q = catName.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter(
+      (c) =>
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.slug || '').toLowerCase().includes(q)
+    );
+  }, [categories, catName]);
+
+  const filteredSizes = useMemo(() => {
+    const q = sizeName.trim().toLowerCase();
+    if (!q) return sizes;
+    return sizes.filter((s) => String(s.name || '').toLowerCase().includes(q));
+  }, [sizes, sizeName]);
+
+  const filteredColors = useMemo(() => {
+    const q = colorName.trim().toLowerCase();
+    if (!q) return colors;
+    return colors.filter(
+      (clr) =>
+        String(clr.name || '').toLowerCase().includes(q) ||
+        String(clr.hexCode || '').toLowerCase().includes(q)
+    );
+  }, [colors, colorName]);
 
   // Auto-detect color names from Hex code
   const getColorNameFromHex = (hex: string): string => {
@@ -241,13 +267,25 @@ export const AttributesPage: React.FC = () => {
         <TabsContent value="categories" className="space-y-4">
           <div className="rounded-2xl border p-5 bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800">
             <form onSubmit={handleAddCategory} className="flex flex-col sm:flex-row gap-3">
-              <Input
-                required
-                value={catName}
-                onChange={e => setCatName(e.target.value)}
-                placeholder="Category Name (e.g. Linen Shirts)"
-                className="flex-1"
-              />
+              <div className="relative flex-1">
+                <Input
+                  required
+                  value={catName}
+                  onChange={e => setCatName(e.target.value)}
+                  placeholder="Category Name (e.g. Linen Shirts)"
+                  className="pr-9"
+                />
+                {catName && (
+                  <button
+                    type="button"
+                    onClick={() => setCatName('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                    title="Clear category filter"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
               <Input
                 value={catDesc}
                 onChange={e => setCatDesc(e.target.value)}
@@ -262,12 +300,12 @@ export const AttributesPage: React.FC = () => {
 
           {/* ── Mobile / Tablet Adaptive Attribute Cards (< 1024px) ── */}
           <div className="block lg:hidden space-y-3">
-            {categories.length === 0 ? (
+            {filteredCategories.length === 0 ? (
               <div className="p-6 text-center text-slate-400 text-xs rounded-2xl border border-dashed border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40">
-                No categories configured yet. Add a category above.
+                {catName.trim() ? `No categories matching "${catName.trim()}". Click Add Category to create it.` : 'No categories configured yet. Add a category above.'}
               </div>
             ) : (
-              categories.map(c => (
+              filteredCategories.map(c => (
                 <div
                   key={c.id}
                   className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 shadow-xs space-y-2.5 transition-shadow hover:shadow-sm"
@@ -345,14 +383,14 @@ export const AttributesPage: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {categories.length === 0 ? (
+                {filteredCategories.length === 0 ? (
                   <TableRow>
                     <td colSpan={4} className="p-6 text-center text-slate-400 text-xs">
-                      No categories configured yet. Add a category above.
+                      {catName.trim() ? `No categories matching "${catName.trim()}". Click Add Category to create it.` : 'No categories configured yet. Add a category above.'}
                     </td>
                   </TableRow>
                 ) : (
-                  categories.map(c => (
+                  filteredCategories.map(c => (
                     <TableRow key={c.id}>
                       <TableCell className="font-semibold">{c.name}</TableCell>
                       <TableCell className="font-mono text-xs opacity-75">{c.slug}</TableCell>
@@ -395,12 +433,25 @@ export const AttributesPage: React.FC = () => {
         <TabsContent value="sizes" className="space-y-4">
           <div className="rounded-2xl border p-5 bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800">
             <form onSubmit={handleAddSize} className="flex gap-3 max-w-lg">
-              <Input
-                required
-                value={sizeName}
-                onChange={e => setSizeName(e.target.value)}
-                placeholder="e.g. S, M, L, XL, XXL, 32, FREE"
-              />
+              <div className="relative flex-1">
+                <Input
+                  required
+                  value={sizeName}
+                  onChange={e => setSizeName(e.target.value)}
+                  placeholder="e.g. S, M, L, XL, XXL, 32, FREE"
+                  className="pr-9"
+                />
+                {sizeName && (
+                  <button
+                    type="button"
+                    onClick={() => setSizeName('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                    title="Clear size filter"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
               <Button type="submit" className="gap-2 shrink-0">
                 <Plus className="size-4" /> Add Size
               </Button>
@@ -408,9 +459,16 @@ export const AttributesPage: React.FC = () => {
           </div>
 
           <div className="rounded-2xl border bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800 p-5">
-            <h4 className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider">Configured Sizes</h4>
+            <h4 className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider">
+              Configured Sizes {sizeName.trim() ? `(${filteredSizes.length} matching)` : ''}
+            </h4>
             <div className="flex flex-wrap gap-3">
-              {sizes.map(s => (
+              {filteredSizes.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  {sizeName.trim() ? `No sizes matching "${sizeName.trim()}". Click Add Size to create it.` : 'No sizes configured yet.'}
+                </p>
+              ) : (
+                filteredSizes.map(s => (
                 <div key={s.id} className="group relative flex items-center justify-center min-w-[3rem] h-10 px-3 rounded-xl border-2 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm hover:border-emerald-500 transition-colors">
                   <span className="font-bold text-sm font-mono text-slate-700 dark:text-zinc-200">{s.name}</span>
                   <button
@@ -421,7 +479,7 @@ export const AttributesPage: React.FC = () => {
                     <Trash2 className="size-2.5" />
                   </button>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
         </TabsContent>
@@ -430,22 +488,31 @@ export const AttributesPage: React.FC = () => {
         <TabsContent value="colors" className="space-y-4">
           <div className="rounded-2xl border p-5 bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800">
             <form onSubmit={handleAddColor} className="flex flex-wrap items-center gap-3 max-w-xl">
-              <Input
-                required
-                value={colorName}
-                onFocus={() => {
-                  setTempColorName(colorName);
-                  setColorName(''); // Click කළ විට auto-clear වීම
-                }}
-                onBlur={() => {
-                  if (!colorName.trim()) {
-                    setColorName(tempColorName); // Type නොකර ඉවත් වුවහොත් පැරණි නම restore වීම
-                  }
-                }}
-                onChange={e => setColorName(e.target.value)}
-                placeholder="e.g. Navy Blue, Maroon"
-                className="flex-1 min-w-[200px]"
-              />
+              <div className="relative flex-1 min-w-[200px]">
+                <Input
+                  required
+                  value={colorName}
+                  onFocus={() => {
+                    setTempColorName(colorName);
+                  }}
+                  onChange={e => setColorName(e.target.value)}
+                  placeholder="e.g. Navy Blue, Maroon"
+                  className="pr-9"
+                />
+                {colorName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setColorName('');
+                      setTempColorName('');
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                    title="Clear color filter"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-2 border rounded-xl px-2 h-9 border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
                 <input
                   type="color"
@@ -468,9 +535,16 @@ export const AttributesPage: React.FC = () => {
           </div>
 
           <div className="rounded-2xl border bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800 p-5">
-            <h4 className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider">Configured Color Swatches</h4>
+            <h4 className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider">
+              Configured Color Swatches {colorName.trim() ? `(${filteredColors.length} matching)` : ''}
+            </h4>
             <div className="flex flex-wrap gap-2.5">
-              {colors.map(clr => (
+              {filteredColors.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  {colorName.trim() ? `No colors matching "${colorName.trim()}". Click Add Color to create it.` : 'No colors configured yet.'}
+                </p>
+              ) : (
+                filteredColors.map(clr => (
                 <div key={clr.id} className="flex items-center gap-2.5 pl-2 pr-1.5 py-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
                   <span className="size-3.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: clr.hexCode || '#ccc' }} />
                   <span className="font-semibold text-xs">{clr.name}</span>
@@ -478,7 +552,7 @@ export const AttributesPage: React.FC = () => {
                     <Trash2 className="size-3" />
                   </button>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
         </TabsContent>

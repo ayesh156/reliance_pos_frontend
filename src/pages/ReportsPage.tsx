@@ -584,7 +584,7 @@ export const ReportsPage: React.FC = () => {
       const headers = [
         'Invoice No',
         'Date & Time',
-        'Type (Retail / Wholesale)',
+        'Type (Retail)',
         'Customer Name',
         'Customer Phone',
         'Customer Address',
@@ -1326,12 +1326,10 @@ export const ReportsPage: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              {isRep ? 'Wholesale Representative Performance' : 'Reports & Enterprise Analytics'}
+              Reports &amp; Store Analytics
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              {isRep
-                ? 'Scoped personal wholesale billing analytics, collections, and daily sales summaries'
-                : 'Unified cross-domain intelligence, financial aggregations, and official A4 audit exports'}
+              Unified retail POS intelligence, financial aggregations, and official A4 audit exports
             </p>
           </div>
         </div>

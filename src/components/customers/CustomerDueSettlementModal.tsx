@@ -1879,15 +1879,8 @@ export const CustomerDueSettlementModal: React.FC<CustomerDueSettlementModalProp
                         <span className="font-mono text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400">
                           {bill.invoiceNumber}
                         </span>
-                        {/* Compact Badge: Displays Short Wholesale (WS) or Retail (RET) tag */}
-                        <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-md ${
-                            bill.source === 'POS_WHOLESALE'
-                              ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800'
-                              : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700'
-                          }`}
-                        >
-                          {bill.source === 'POS_WHOLESALE' ? 'WHOLESALE' : 'RETAIL'}
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
+                          RETAIL
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                           {bill.status}
